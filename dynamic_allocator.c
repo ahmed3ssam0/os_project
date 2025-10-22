@@ -60,8 +60,10 @@ void initialize_dynamic_allocator(uint32 daStart, uint32 daEnd)
 	dynAllocStart = daStart;
 	dynAllocEnd = daEnd;
 	LIST_INIT(&freePagesList);
-	pageBlockInfoArr->block_size = 0;
-	pageBlockInfoArr->num_of_free_blocks = 0;
+	for (int i = 0; i < DYN_ALLOC_MAX_SIZE / PAGE_SIZE; ++i) {
+	    pageBlockInfoArr[i].block_size = 0;
+	    pageBlockInfoArr[i].num_of_free_blocks = 0;
+	}
 	for (int i = 0; i < LOG2_MAX_SIZE - LOG2_MIN_SIZE + 1; ++i) {
 	    LIST_INIT(&freeBlockLists[i]);
 	}
