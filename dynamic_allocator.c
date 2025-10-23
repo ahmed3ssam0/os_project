@@ -59,12 +59,12 @@ void initialize_dynamic_allocator(uint32 daStart, uint32 daEnd)
 
 	dynAllocStart = daStart;
 	dynAllocEnd = daEnd;
-	LIST_INIT(&freePagesList);
 	for (int i = 0; i < DYN_ALLOC_MAX_SIZE / PAGE_SIZE; ++i) {
 	    pageBlockInfoArr[i].block_size = 0;
 	    pageBlockInfoArr[i].num_of_free_blocks = 0;
+	    LIST_INSERT_HEAD(&freePagesList, &pageBlockInfoArr[i]);
 	}
-	for (int i = 0; i < LOG2_MAX_SIZE - LOG2_MIN_SIZE + 1; ++i) {
+	for (int i = 8; i <= PAGE_SIZE / 2; i += 8) {
 	    LIST_INIT(&freeBlockLists[i]);
 	}
 
@@ -145,3 +145,4 @@ void *realloc_block(void* va, uint32 new_size)
 	//Comment the following line
 	panic("realloc_block() Not implemented yet");
 }
+
