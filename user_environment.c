@@ -906,29 +906,28 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory) /*----------------
 	//Comment the following line
 //	panic("create_user_kern_stack() is not implemented yet...!!");
 	struct Frame_Info* frame = NULL;
-	uint32 stack_start_va;
-	uint32 stack_top_va;
+	uint32 start_virtualAddress;
+	uint32 top_virtualAddress;
 
-	stack_start_va = (uint32) kmalloc(KERNEL_STACK_SIZE*PAGE_SIZE);
-	if (stack_start_va == 0)
+	start_virtualAddress = (uint32) kmalloc(KERNEL_STACK_SIZE*PAGE_SIZE);
+	if (start_virtualAddress == 0)
 		panic("create_user_kern_stack: kmalloc failed to get space");
 
-	uint32 guard_page_va = stack_start_va;
+	uint32 guard_virtualAddress = start_virtualAddress;
 
-	uint32 current_va = guard_page_va + PAGE_SIZE; // skip guard page
+	uint32 current_virtualAddress = guard_virtualAddress + PAGE_SIZE; // skip guard page
 	for (int i = 1; i < KERNEL_STACK_SIZE; i++)
 	{
 		if (allocate_frame(&frame) != 0)
 			panic("create_user_kern_stack: frame allocation failed");
 
 		// Map frame into kernel space
-		map_frame(ptr_user_page_directory, frame, current_va, PERM_WRITEABLE);
-		current_va += PAGE_SIZE;
+		map_frame(ptr_user_page_directory, frame, current_virtualAddress, PERM_WRITEABLE);
+		current_virtualAddress += PAGE_SIZE;
 	}
 
-	// 6. Stack grows downward, so top = end of last page
-	stack_top_va = stack_start_va + (KERNEL_STACK_SIZE * PAGE_SIZE);
-	return (void*) stack_top_va;
+	top_virtualAddress = start_virtualAddress + (KERNEL_STACK_SIZE * PAGE_SIZE);
+	return (void*) top_virtualAddress;
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)
