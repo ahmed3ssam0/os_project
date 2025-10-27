@@ -60,16 +60,13 @@ void initialize_dynamic_allocator(uint32 daStart, uint32 daEnd)
 	dynAllocStart = daStart;
 	dynAllocEnd = daEnd;
 	LIST_INIT(&freePagesList);
-	for (int i = 8; i < PAGE_SIZE/2; i *= 2) {
+	for (int i = 0; i < LOG2_MAX_SIZE - LOG2_MIN_SIZE + 1; ++i) {
 		LIST_INIT(&freeBlockLists[i]);
 	}
 
-	for (int i = 0; i < DYN_ALLOC_MAX_SIZE/PAGE_SIZE; ++i) {
-		struct PageInfoElement page;
-		page.block_size = 0;
-		page.num_of_free_blocks = 0;
-		pageBlockInfoArr[i] = page;
-		get_page(&pageBlockInfoArr[i]);
+	for (uint32 i = 0; i < DYN_ALLOC_MAX_SIZE >> PGSHIFT; ++i) {
+		pageBlockInfoArr[i].block_size = 0;
+		pageBlockInfoArr[i].num_of_free_blocks = 0;
 	    LIST_INSERT_TAIL(&freePagesList, &pageBlockInfoArr[i]);
 	}
 
@@ -86,9 +83,9 @@ __inline__ uint32 get_block_size(void *va)
 	//TODO: [PROJECT'25.GM#1] DYNAMIC ALLOCATOR - #2 get_block_size
 	//Your code is here
 
-	uint32 conv_va = (uint32)va;
-	uint32 page_num = conv_va >> 12;
-	uint16 blk_size = pageBlockInfoArr[page_num].block_size;
+	uint32 conv_va = (uint32)va - dynAllocStart;
+	uint32 page_num = conv_va >> PGSHIFT;
+	uint32 blk_size = pageBlockInfoArr[page_num].block_size;
 	return blk_size;
 
 	//Comment the following line
@@ -112,6 +109,7 @@ void *alloc_block(uint32 size)
 	//Your code is here
 	if (size == 0) return NULL;
 
+
 	uint32 nearest_pow2_num = size;
 	nearest_pow2_num--;
 	nearest_pow2_num |= nearest_pow2_num >> 1;
@@ -121,41 +119,48 @@ void *alloc_block(uint32 size)
 	nearest_pow2_num |= nearest_pow2_num >> 16;
 	nearest_pow2_num++;
 
-
 	if (nearest_pow2_num < DYN_ALLOC_MIN_BLOCK_SIZE) nearest_pow2_num = DYN_ALLOC_MIN_BLOCK_SIZE;
+	if (nearest_pow2_num > DYN_ALLOC_MAX_BLOCK_SIZE) return NULL;
+	uint32 power = 32 - 1 - __builtin_clz(nearest_pow2_num);
 
+	int free_block_idx = power - LOG2_MIN_SIZE;
+	struct BlockElement *blk = LIST_FIRST(&freeBlockLists[free_block_idx]);
 
-	if (LIST_LAST(&freeBlockLists[nearest_pow2_num]) != NULL) {
-		struct BlockElement *blk = LIST_LAST(&freeBlockLists[nearest_pow2_num]);
-		LIST_REMOVE(&freeBlockLists[nearest_pow2_num], blk);
-		for (int i = 0; i < DYN_ALLOC_MAX_SIZE/PAGE_SIZE; ++i) {
-			if (pageBlockInfoArr[i].block_size == nearest_pow2_num)
-				pageBlockInfoArr[i].num_of_free_blocks--;
-			if (pageBlockInfoArr[i].num_of_free_blocks == PAGE_SIZE / nearest_pow2_num) {
-				pageBlockInfoArr[i].num_of_free_blocks = 0;
-				pageBlockInfoArr[i].block_size = 0;
-				LIST_INSERT_TAIL(&freePagesList, &pageBlockInfoArr[i]);
-			}
-		}
-		return (void *)blk;
+	if (blk != NULL) {
+		LIST_REMOVE(&freeBlockLists[free_block_idx], blk);
+		struct PageInfoElement* blk_page = to_page_info((uint32)blk);
+		blk_page->num_of_free_blocks--;
+		//if (LIST_SIZE(&freeBlockLists[free_block_idx]) == 0 && blk_page->num_of_free_blocks > 0) {
+			//cprintf("num of blks = %d in page: %x\n", blk_page->num_of_free_blocks, blk_page);
+			//panic("11");
+		//}
+//		cprintf("num of blks = %d in page: %x\n", blk_page->num_of_free_blocks, blk_page);
+
+		return (void*)blk;
 	}
 
-	//No Free Block (Taking a new Page)
-	struct PageInfoElement* new_page = LIST_LAST(&freePagesList);
+	//no free block (allocating a new page)
+	struct PageInfoElement* new_page = LIST_FIRST(&freePagesList);
 	if (new_page == NULL) return NULL;
+
+	uint32 page_va = to_page_va(new_page);
+	int ret_page = get_page((void*)page_va);
+	if (ret_page != 0) return NULL;
+
 	LIST_REMOVE(&freePagesList, new_page);
 	new_page->block_size = nearest_pow2_num;
 	new_page->num_of_free_blocks = PAGE_SIZE / nearest_pow2_num;
 
-	uint32 page_start = to_page_va(new_page);
-	for (int i = 0; i < new_page->num_of_free_blocks; i++) {
-		struct BlockElement* blk = (struct BlockElement*)(page_start + i * nearest_pow2_num); //pointer for each block in the page
-		LIST_INSERT_TAIL(&freeBlockLists[nearest_pow2_num], blk);
+	for (int i = 0; i < new_page->num_of_free_blocks; ++i) {
+		struct BlockElement* new_blk = (struct BlockElement*)(page_va + i * nearest_pow2_num); //pointer for each block in the page
+		LIST_INSERT_TAIL(&freeBlockLists[free_block_idx], new_blk);
 	}
-	struct BlockElement* alloc_blk = LIST_LAST(&freeBlockLists[nearest_pow2_num]);
-	LIST_REMOVE(&freeBlockLists[nearest_pow2_num], alloc_blk);
 
-	return (void *)alloc_blk;
+	blk = LIST_FIRST(&freeBlockLists[free_block_idx]);
+	LIST_REMOVE(&freeBlockLists[free_block_idx], blk);
+	new_page->num_of_free_blocks--;
+
+	return (void*)blk;
 	//Comment the following line
 	//panic("alloc_block() Not implemented yet");
 
