@@ -64,10 +64,11 @@ void initialize_dynamic_allocator(uint32 daStart, uint32 daEnd)
 		LIST_INIT(&freeBlockLists[i]);
 	}
 
-	for (uint32 i = 0; i < DYN_ALLOC_MAX_SIZE >> PGSHIFT; ++i) {
-		pageBlockInfoArr[i].block_size = 0;
-		pageBlockInfoArr[i].num_of_free_blocks = 0;
-	    LIST_INSERT_TAIL(&freePagesList, &pageBlockInfoArr[i]);
+	for (uint32 i = dynAllocStart; i < dynAllocEnd; i += PAGE_SIZE) {
+		struct PageInfoElement* page = to_page_info(i);
+		page->block_size = 0;
+		page->num_of_free_blocks = 0;
+	    LIST_INSERT_TAIL(&freePagesList, page);
 	}
 
 	//Comment the following line
@@ -130,18 +131,25 @@ void *alloc_block(uint32 size)
 		LIST_REMOVE(&freeBlockLists[free_block_idx], blk);
 		struct PageInfoElement* blk_page = to_page_info((uint32)blk);
 		blk_page->num_of_free_blocks--;
-		//if (LIST_SIZE(&freeBlockLists[free_block_idx]) == 0 && blk_page->num_of_free_blocks > 0) {
-			//cprintf("num of blks = %d in page: %x\n", blk_page->num_of_free_blocks, blk_page);
-			//panic("11");
-		//}
-//		cprintf("num of blks = %d in page: %x\n", blk_page->num_of_free_blocks, blk_page);
 
 		return (void*)blk;
 	}
 
 	//no free block (allocating a new page)
 	struct PageInfoElement* new_page = LIST_FIRST(&freePagesList);
-	if (new_page == NULL) return NULL;
+	if (new_page == NULL) {
+		for (int i = free_block_idx + 1; i < LOG2_MAX_SIZE - LOG2_MIN_SIZE + 1; i++) {
+			blk = LIST_FIRST(&freeBlockLists[i]);
+			if (blk != NULL) {
+				LIST_REMOVE(&freeBlockLists[i], blk);
+				struct PageInfoElement* blk_page = to_page_info((uint32)blk);
+				blk_page->num_of_free_blocks--;
+
+				return (void*)blk;
+			}
+		}
+		return NULL;
+	}
 
 	uint32 page_va = to_page_va(new_page);
 	int ret_page = get_page((void*)page_va);
