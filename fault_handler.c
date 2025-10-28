@@ -172,7 +172,7 @@ void fault_handler(struct Trapframe *tf)
 				if ((perms & PERM_UHPAGE) == 0)
 				{
 					cprintf("Invalid access: unmarked user heap page\n");
-					env_exit(faulted_env);
+					env_exit();
 					return;
 				}
 			}
@@ -181,7 +181,7 @@ void fault_handler(struct Trapframe *tf)
 			if (fault_va >= KERNEL_BASE)
 			{
 				cprintf("Invalid access: trying to access kernel space!\n");
-				env_exit(faulted_env);
+				env_exit();
 				return;
 			}
 
@@ -189,7 +189,7 @@ void fault_handler(struct Trapframe *tf)
 			if ((perms & PERM_PRESENT) && !(perms & PERM_WRITEABLE))
 			{
 				cprintf("Invalid access: tried to write to read-only page\n");
-				env_exit(faulted_env);
+				env_exit();
 				return;
 			}
 			/*============================================================================================*/
@@ -296,8 +296,10 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)    /*--------
 		if (ret == E_PAGE_NOT_EXIST_IN_PF)
 		{
 			if ((virtual_address >= USTACKBOTTOM && virtual_address < USTACKTOP) ||
-				(virtual_address >= USER_HEAP_START && virtual_address < USER_HEAP_MAX))
-				memset(K_VIRTUAL_ADDRESS(frame_ptr), 0, PAGE_SIZE);
+				(virtual_address >= USER_HEAP_START && virtual_address < USER_HEAP_MAX)){
+				uint32 frame_physical_address = to_physical_address(frame_ptr);
+				memset((void *)kheap_virtual_address(frame_physical_address), 0, PAGE_SIZE);
+			}
 			else
 				panic("Invalid page fault at virtual_address = %x", virtual_address);
 		}

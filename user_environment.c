@@ -905,7 +905,7 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory) /*----------------
 	//Your code is here
 	//Comment the following line
 //	panic("create_user_kern_stack() is not implemented yet...!!");
-	struct Frame_Info* frame = NULL;
+	struct FrameInfo* frame = NULL;
 	uint32 start_virtualAddress;
 	uint32 top_virtualAddress;
 
