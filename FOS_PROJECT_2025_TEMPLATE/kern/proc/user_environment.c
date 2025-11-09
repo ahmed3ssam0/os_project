@@ -764,8 +764,15 @@ static int program_segment_alloc_map_copy_workingset(struct Env *e, struct Progr
 
 	*allocated_pages = 0;
 	/*2015*/// Load max of 6 pages only for the segment that start with va = 200000 [EXCEPT tpp]
-	if (iVA == 0x200000 && strcmp(e->prog_name, "tpp")!=0)
-		remaining_ws_pages = remaining_ws_pages < 6 ? remaining_ws_pages:6 ;
+//	if (iVA == 0x200000 && strcmp(e->prog_name, "tpp")!=0)
+//		remaining_ws_pages = remaining_ws_pages < 6 ? remaining_ws_pages:6 ;
+	/*==========================================================================================*/
+	/*2025*/// DON'T Load segment that start with va = 200000 since it's for debugging stab and differ from QMUE to Bochs
+	if (iVA == 0x200000)
+		remaining_ws_pages = 0 ;
+	//In [tpp]: Load max of 9 pages only for the data segments that start with va = 803000
+	if (iVA == 0x803000 && strcmp(e->prog_name, "tpp")==0)
+		remaining_ws_pages = remaining_ws_pages < 9 ? remaining_ws_pages:9;
 	/*==========================================================================================*/
 	for (; iVA < end_vaddr && i<remaining_ws_pages; i++, iVA += PAGE_SIZE)
 	{
@@ -899,12 +906,47 @@ uint32 __cur_k_stk = KERNEL_HEAP_START;
 //===========================================================
 // 6) ALLOCATE SPACE FOR USER KERNEL STACK (One Per Process):
 //===========================================================
-void* create_user_kern_stack(uint32* ptr_user_page_directory)
+void* create_user_kern_stack(uint32* ptr_user_page_directory) /*----------------------Required----------------------*/
 {
 	//TODO: [PROJECT'25.GM#3] FAULT HANDLER I - #1 create_user_kern_stack
 	//Your code is here
 	//Comment the following line
-	panic("create_user_kern_stack() is not implemented yet...!!");
+//	panic("create_user_kern_stack() is not implemented yet...!!");
+
+	if (ptr_user_page_directory == NULL)
+		panic("create_user_kern_stack: page directory is NULL");
+	if ((uint32)ptr_user_page_directory % PAGE_SIZE != 0)
+		panic("create_user_kern_stack: page directory not page-aligned");
+
+	int num_pages = KERNEL_STACK_SIZE / PAGE_SIZE;
+	struct FrameInfo* frame = NULL;
+
+	// Align __cur_k_stk to page boundary
+	__cur_k_stk = ROUNDUP(__cur_k_stk, PAGE_SIZE);
+
+	// Top of stack (highest address)
+	uint32 va_top = __cur_k_stk + KERNEL_STACK_SIZE;
+	uint32 map_va = va_top - PAGE_SIZE;   // start mapping from top page down
+	uint32 guard_va = __cur_k_stk;       // guard page at the bottom
+
+	// Map all pages except the bottom guard page
+	for (int i = 1; i < num_pages; i++)
+	{
+		if (allocate_frame(&frame) != 0)
+			panic("create_user_kern_stack: frame allocation failed");
+
+		if (map_frame(ptr_user_page_directory, frame, map_va, PERM_PRESENT | PERM_WRITEABLE) != 0)
+			panic("create_user_kern_stack: map_frame failed");
+
+		map_va -= PAGE_SIZE;  // move down
+	}
+
+	// Update __cur_k_stk for next stack allocation
+	__cur_k_stk += KERNEL_STACK_SIZE;
+
+	// Return pointer to start of allocated space including guard page
+	return (void*)guard_va;
+
 
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
