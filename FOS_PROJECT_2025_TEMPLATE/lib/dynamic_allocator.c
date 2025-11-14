@@ -56,7 +56,6 @@ void initialize_dynamic_allocator(uint32 daStart, uint32 daEnd)
 	//==================================================================================
 	//TODO: [PROJECT'25.GM#1] DYNAMIC ALLOCATOR - #1 initialize_dynamic_allocator
 	//Your code is here
-
 	dynAllocStart = daStart;
 	dynAllocEnd = daEnd;
 	LIST_INIT(&freePagesList);
@@ -108,7 +107,9 @@ void *alloc_block(uint32 size)
 	//==================================================================================
 	//TODO: [PROJECT'25.GM#1] DYNAMIC ALLOCATOR - #3 alloc_block
 	//Your code is here
-	if (size == 0) return NULL;
+	if (size == 0) {
+		return NULL;
+	}
 
 
 	uint32 nearest_pow2_num = size;
@@ -121,7 +122,6 @@ void *alloc_block(uint32 size)
 	nearest_pow2_num++;
 
 	if (nearest_pow2_num < DYN_ALLOC_MIN_BLOCK_SIZE) nearest_pow2_num = DYN_ALLOC_MIN_BLOCK_SIZE;
-	if (nearest_pow2_num > DYN_ALLOC_MAX_BLOCK_SIZE) return NULL;
 	uint32 power = 32 - 1 - __builtin_clz(nearest_pow2_num);
 
 	int free_block_idx = power - LOG2_MIN_SIZE;
@@ -153,7 +153,9 @@ void *alloc_block(uint32 size)
 
 	uint32 page_va = to_page_va(new_page);
 	int ret_page = get_page((void*)page_va);
-	if (ret_page != 0) return NULL;
+	if (ret_page != 0) {
+		return NULL;
+	}
 
 	LIST_REMOVE(&freePagesList, new_page);
 	new_page->block_size = nearest_pow2_num;
@@ -169,6 +171,7 @@ void *alloc_block(uint32 size)
 	new_page->num_of_free_blocks--;
 
 	return (void*)blk;
+
 	//Comment the following line
 	//panic("alloc_block() Not implemented yet");
 
