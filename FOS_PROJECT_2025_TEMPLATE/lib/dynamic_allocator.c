@@ -148,7 +148,7 @@ void *alloc_block(uint32 size)
 				return (void*)blk;
 			}
 		}
-		return NULL;
+		panic("There is no more free space.");
 	}
 
 	uint32 page_va = to_page_va(new_page);
