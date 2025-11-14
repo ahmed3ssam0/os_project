@@ -367,7 +367,7 @@ void kfree(void* virtual_address)
 		if (va + entry->numPages * PAGE_SIZE == kheapPageAllocBreak)
 		{
 			while (kheapPageAllocBreak > kheapPageAllocStart &&
-					kheap_physical_address(kheapPageAllocBreak - PAGE_SIZE) == 0)
+				   kheap_physical_address(kheapPageAllocBreak - PAGE_SIZE) == 0)
 			{
 				kheapPageAllocBreak -= PAGE_SIZE;
 			}
@@ -449,5 +449,91 @@ void *krealloc(void *virtual_address, uint32 new_size)
 	//TODO: [PROJECT'25.BONUS#2] KERNEL REALLOC - krealloc
 	//Your code is here
 	//Comment the following line
-	panic("krealloc() is not implemented yet...!!");
+    if (virtual_address == NULL)
+        return kmalloc(new_size);
+    if (new_size == 0) {
+        kfree(virtual_address);
+        return NULL;
+    }
+    uint32 old_va = (uint32)virtual_address;
+    if (old_va >= KERNEL_HEAP_START && old_va < dynAllocEnd) {
+        uint32 old_size = get_block_size(virtual_address);
+        if (new_size <= old_size) {
+            return virtual_address;
+        }
+        void *new_block = NULL;
+        if (new_size <= DYN_ALLOC_MAX_BLOCK_SIZE) {
+            new_block = alloc_block(new_size);
+        } else {
+            new_block = kmalloc(new_size);
+        }
+
+        if (new_block == NULL) {
+            return NULL;
+        }
+
+        memcpy(new_block, virtual_address, old_size);
+        free_block(virtual_address);
+
+        return new_block;
+    }
+    acquire_kspinlock(&kheap_lock);
+    kheap_va *info = hash_table_lookup(old_va);
+    if (info == NULL) {
+        release_kspinlock(&kheap_lock);
+        return info;
+    }
+
+    uint32 old_pages = info->numPages;
+    uint32 old_bytes = old_pages * PAGE_SIZE;
+    uint32 new_pages = ROUNDUP(new_size, PAGE_SIZE) / PAGE_SIZE;
+    if (new_pages <= old_pages) {
+        if (new_pages < old_pages) {
+            uint32 first_free_va = old_va + new_pages * PAGE_SIZE;
+            for (uint32 i = 0; i < (old_pages - new_pages); ++i) {
+                return_page((void*)(first_free_va + i * PAGE_SIZE));
+            }
+            info->numPages = new_pages;
+
+            if (old_va + old_pages * PAGE_SIZE == kheapPageAllocBreak) {
+                while (kheapPageAllocBreak > kheapPageAllocStart &&
+                       kheap_physical_address(kheapPageAllocBreak - PAGE_SIZE) == 0) {
+                    kheapPageAllocBreak -= PAGE_SIZE;
+                }
+            }
+        }
+        release_kspinlock(&kheap_lock);
+        return virtual_address;
+    }
+    uint32 needed = new_pages - old_pages;
+    uint32 next_va = old_va + old_pages * PAGE_SIZE;
+    bool can_expand = 1;
+    for (uint32 i = 0; i < needed; ++i) {
+        if (kheap_physical_address(next_va + i * PAGE_SIZE) != 0) {
+            can_expand = 0;
+            break;
+        }
+    }
+
+    if (can_expand) {
+        for (uint32 i = 0; i < needed; ++i) {
+            get_page((void*)(next_va + i * PAGE_SIZE));
+        }
+        info->numPages = new_pages;
+        if (old_va + new_pages * PAGE_SIZE > kheapPageAllocBreak)
+            kheapPageAllocBreak = old_va + new_pages * PAGE_SIZE;
+
+        release_kspinlock(&kheap_lock);
+        return virtual_address;
+    }
+    release_kspinlock(&kheap_lock);
+    void *new_va = kmalloc(new_size);
+    if (new_va == NULL) {
+        return NULL;
+    }
+    uint32 copy_bytes = old_bytes;
+    if (new_size < copy_bytes) copy_bytes = new_size;
+    memcpy(new_va, virtual_address, copy_bytes);
+    kfree(virtual_address);
+    return new_va;
 }
