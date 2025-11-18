@@ -18,12 +18,6 @@
 //Remember to initialize locks (if any)
 
 struct kspinlock kheap_lock;
-
-#define TABLE_SIZE 1024
-#define DELETED_NODE ((kheap *)-1)
-#define REV_TABLE_SIZE 2048
-#define REV_DELETED_NODE ((kheap *)-1)
-void init_hash_table();
 void kheap_init()
 {
 	init_kspinlock(&kheap_lock, "kheap_lock");
@@ -38,8 +32,7 @@ void kheap_init()
 	}
 	//==================================================================================
 	//==================================================================================
-	init_hash_table(TABLE_SIZE);
-	init_hash_table(REV_TABLE_SIZE);
+	init_hash_table();
 }
 
 //==============================================
@@ -50,14 +43,6 @@ void kheap_init()
 // HASH TABLES
 //==============================================
 
-typedef struct
-{
-	uint32 vaORpa;
-	uint32 numPagesORva;
-} kheap;
-
-static kheap *reverse_table[REV_TABLE_SIZE];
-static kheap *hash_table[TABLE_SIZE];
 
 unsigned int hash(uint32 va_pa,int size)
 {
@@ -67,15 +52,12 @@ unsigned int hash(uint32 va_pa,int size)
 void init_hash_table(int size)
 {
 	for (int i = 0; i < size; i++){
-		if (size == 1024) {
-		    hash_table[i] = NULL;
-		} else {
-		    reverse_table[i] = NULL;
-		}
+		hash_table[i] = NULL;
+		reverse_table[i] = NULL;
 	}
 }
 
-static void table_insert(uint32 pa_va, uint32 va_numPages, int size)
+void table_insert(uint32 pa_va, uint32 va_numPages, int size)
 {
 	kheap **table;
 	kheap *deleted_marker;
@@ -110,7 +92,7 @@ static void table_insert(uint32 pa_va, uint32 va_numPages, int size)
 	}
 }
 
-static kheap *table_lookup(uint32 va_pa, int size)
+kheap *table_lookup(uint32 va_pa, int size)
 {
 	kheap **table;
 	kheap *deleted_marker;
@@ -137,7 +119,7 @@ static kheap *table_lookup(uint32 va_pa, int size)
 	return NULL;
 }
 
-static void entry_delete(uint32 va_pa, int size)
+void entry_delete(uint32 va_pa, int size)
 {
 	kheap **table;
 	kheap *deleted_marker;
@@ -271,12 +253,11 @@ void* kmalloc(unsigned int size)
 		release_kspinlock(&kheap_lock);
 		return NULL;
 	}
-
 	for (uint32 i = 0; i < numPages; i++)
 	{
 		get_page((void *)(found_va + i * PAGE_SIZE));
 		uint32 pa = kheap_physical_address((found_va + i * PAGE_SIZE));
-		table_insert(pa, (found_va + i * PAGE_SIZE),REV_TABLE_SIZE);
+		table_insert(pa , (found_va + i * PAGE_SIZE),REV_TABLE_SIZE);
 	}
 
 	if (found_va + allocSize > kheapPageAllocBreak)
@@ -350,14 +331,8 @@ unsigned int kheap_virtual_address(unsigned int physical_address)
 	//TODO: [PROJECT'25.GM#2] KERNEL HEAP - #3 kheap_virtual_address
 	//Your code is here
 	//Comment the following line
-	if (physical_address == 0)
-			return 0;
-	unsigned int offset = PGOFF(physical_address);
-	uint32 pa_page = ROUNDDOWN(physical_address, PAGE_SIZE);
-	kheap *tmp = table_lookup(pa_page,REV_TABLE_SIZE);
-	if (tmp == NULL)
-		return 0;
-	return tmp->numPagesORva + offset;
+
+	return physical_to_virtual(ptr_page_directory, physical_address);
 	/*EFFICIENT IMPLEMENTATION ~O(1) IS REQUIRED */
 }
 
@@ -369,19 +344,8 @@ unsigned int kheap_physical_address(unsigned int virtual_address)
 	//TODO: [PROJECT'25.GM#2] KERNEL HEAP - #4 kheap_physical_address
 	//Your code is here
 	//Comment the following line
-	uint32 offset = PGOFF(virtual_address);
-	int index_page_table = PTX(virtual_address);
 
-	uint32 *page_table = NULL;
-	int result = get_page_table(ptr_page_directory, virtual_address, &page_table);
-
-	if (result == TABLE_IN_MEMORY)
-	{
-		uint32 frame_page_table = page_table[index_page_table] >> 12;
-		uint32 physical_address = frame_page_table * PAGE_SIZE + offset;
-		return physical_address;
-	}
-	return 0;
+	return virtual_to_physical(ptr_page_directory,virtual_address);
 	/*EFFICIENT IMPLEMENTATION ~O(1) IS REQUIRED */
 }
 

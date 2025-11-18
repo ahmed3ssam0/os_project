@@ -67,7 +67,6 @@ inline void pt_clear_page_table_entry(uint32* directory, uint32 virtual_address)
 {
 	//TODO: PRACTICE: fill this function.
 	//Comment the following line
-	panic("pt_clear_page_table_entry() is not implemented yet!");
 }
 
 /***********************************************************************************************/
@@ -85,7 +84,22 @@ inline uint32 virtual_to_physical(uint32* directory, uint32 virtual_address)
 {
 	//TODO: PRACTICE: fill this function.
 	//Comment the following line
-	panic("Function is not implemented yet!");
+	uint32 offset = PGOFF(virtual_address);
+	uint32 *page_table = NULL;
+	int result = get_page_table(ptr_page_directory, virtual_address, &page_table);
+	int index_page_table = PTX(virtual_address);
+	uint32 entry = page_table[index_page_table];
+
+    if (!(entry & PERM_PRESENT))
+        return 0;
+
+	if (result != TABLE_IN_MEMORY && page_table == NULL)
+        return 0;
+
+	uint32 frame_page_table = entry >> 12;
+	uint32 physical_address = frame_page_table * PAGE_SIZE + offset;
+	return physical_address;
+
 }
 
 //===============================
@@ -98,7 +112,15 @@ inline uint32 physical_to_virtual(uint32* directory, uint32 physical_address)
 {
 	//TODO: PRACTICE: fill this function.
 	//Comment the following line
-	panic("Function is not implemented yet!");
+//	panic("Function is not implemented yet!");
+	if (physical_address == 0)
+		return 0;
+	unsigned int offset = PGOFF(physical_address);
+	uint32 pa_page = ROUNDDOWN(physical_address, PAGE_SIZE);
+	kheap *tmp = table_lookup(pa_page,REV_TABLE_SIZE);
+	if (tmp == NULL)
+		return 0;
+	return tmp->numPagesORva + offset;
 }
 
 //===============================
