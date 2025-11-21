@@ -32,124 +32,22 @@ void kheap_init()
 	}
 	//==================================================================================
 	//==================================================================================
-	init_hash_table();
+	init_array();
+	LIST_INIT(&freepage);
 }
 
 //==============================================
 // [2] GET A PAGE FROM THE KERNEL FOR DA:
 //==============================================
-
-//==============================================
-// HASH TABLES
-//==============================================
-
-
-unsigned int hash(uint32 va_pa,int size)
-{
-	return (va_pa >> 12) % size;
+void init_array() {
+    for (uint32 i = 0; i < NUM_OF_KHEAP_PAGES; i++)
+        NumPages[i] = 0;
 }
 
-void init_hash_table(int size)
-{
-	for (int i = 0; i < size; i++){
-		hash_table[i] = NULL;
-		reverse_table[i] = NULL;
-	}
+uint32 hash(uint32 va) {
+    return (va - KERNEL_HEAP_START) >> 12;
 }
 
-void table_insert(uint32 pa_va, uint32 va_numPages, int size)
-{
-	kheap **table;
-	kheap *deleted_marker;
-
-	if (size == TABLE_SIZE) {
-		table = hash_table;
-		deleted_marker = DELETED_NODE;
-	} else if (size == REV_TABLE_SIZE) {
-		table = reverse_table;
-		deleted_marker = REV_DELETED_NODE;
-	}
-	unsigned int index = hash(pa_va, size);
-	for (int i = 0; i < size; i++)
-	{
-		unsigned int try_index = (index + i) % size;
-		if (table[try_index] == NULL || table[try_index] == deleted_marker)
-		{
-			kheap *entry = (kheap *)alloc_block(sizeof(kheap));
-			if (entry == NULL)
-				return;
-
-			if (size == REV_TABLE_SIZE) {
-				entry->vaORpa = ROUNDDOWN(pa_va, PAGE_SIZE);
-			} else {
-				entry->vaORpa = pa_va;
-			}
-
-			entry->numPagesORva = va_numPages;
-			table[try_index] = entry;
-			return;
-		}
-	}
-}
-
-kheap *table_lookup(uint32 va_pa, int size)
-{
-	kheap **table;
-	kheap *deleted_marker;
-
-	if (size == TABLE_SIZE) {
-		table = hash_table;
-		deleted_marker = DELETED_NODE;
-	} else if (size == REV_TABLE_SIZE) {
-		table = reverse_table;
-		deleted_marker = REV_DELETED_NODE;
-	}
-
-	unsigned int index = hash(va_pa, size);
-	for (int i = 0; i < size; i++)
-	{
-		unsigned int try_index = (index + i) % size;
-		if (table[try_index] == NULL)
-			return NULL;
-		if (table[try_index] == deleted_marker)
-			continue;
-		if (table[try_index]->vaORpa == va_pa)
-			return table[try_index];
-	}
-	return NULL;
-}
-
-void entry_delete(uint32 va_pa, int size)
-{
-	kheap **table;
-	kheap *deleted_marker;
-
-	if (size == TABLE_SIZE) {
-		table = hash_table;
-		deleted_marker = DELETED_NODE;
-	} else if (size == REV_TABLE_SIZE) {
-		table = reverse_table;
-		deleted_marker = REV_DELETED_NODE;
-	}
-	unsigned int index = hash(va_pa, size);
-	for (int i = 0; i < size; i++)
-	{
-		unsigned int try_index = (index + i) % size;
-		if (table[try_index] == NULL)
-			return;
-		if (table[try_index] == deleted_marker)
-			continue;
-		if (table[try_index]->vaORpa == va_pa)
-		{
-			free_block(table[try_index]);
-			table[try_index] = deleted_marker;
-			return;
-		}
-	}
-}
-//************************************************
-//$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
-//************************************************
 //================================================
 int get_page(void* va)
 {
@@ -164,13 +62,6 @@ int get_page(void* va)
 //==============================================
 void return_page(void* va)
 {
-	uint32 pa = kheap_physical_address((uint32)va);
-	if (pa != 0)
-	{
-		uint32 pa_page = ROUNDDOWN(pa, PAGE_SIZE);
-		entry_delete(pa_page,REV_TABLE_SIZE);
-	}
-
 	unmap_frame(ptr_page_directory, ROUNDDOWN((uint32)va, PAGE_SIZE));
 }
 
@@ -235,6 +126,31 @@ void* kmalloc(unsigned int size)
 		ptr_va += PAGE_SIZE;
 	}
 
+//	struct freepages *vp;
+//	struct freepages *best;
+//	struct freepages *worst;
+//	LIST_FOREACH(vp, &freepage) {
+//		if(vp->numPages == numPages){
+//			if(best_fit_va > vp->va || best_fit_va == 0){
+//				best_fit_va = vp->va;
+//				best = vp;
+//			}
+//		}
+//		else if(vp->numPages > numPages){
+//			if(worst_fit_size < vp->numPages){
+//				worst_fit_size = vp->numPages;
+//				worst_fit_va = vp->va;
+//				worst = vp;
+//			}
+//			else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
+//				worst_fit_size = vp->numPages;
+//				worst_fit_va = vp->va;
+//				worst = vp;
+//			}
+//		}
+//	}
+
+
 	if (best_fit_va == 0 && free_pages >= numPages)
 	{
 		if (free_pages == numPages)
@@ -247,7 +163,10 @@ void* kmalloc(unsigned int size)
 	}
 
 	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : kheapPageAllocBreak);
-
+//	if(found_va == worst->va && found_va != 0)
+//		LIST_REMOVE(&freepage, worst);
+//	else if(found_va == best->va && found_va != 0)
+//		LIST_REMOVE(&freepage, best);
 	if (found_va > KERNEL_HEAP_MAX - allocSize)
 	{
 		release_kspinlock(&kheap_lock);
@@ -256,15 +175,12 @@ void* kmalloc(unsigned int size)
 	for (uint32 i = 0; i < numPages; i++)
 	{
 		get_page((void *)(found_va + i * PAGE_SIZE));
-		uint32 pa = kheap_physical_address((found_va + i * PAGE_SIZE));
-		table_insert(pa , (found_va + i * PAGE_SIZE),REV_TABLE_SIZE);
 	}
 
 	if (found_va + allocSize > kheapPageAllocBreak)
 		kheapPageAllocBreak = found_va + allocSize;
 
-	table_insert(found_va,numPages,TABLE_SIZE);
-
+	NumPages[hash(found_va)] = numPages;
 	release_kspinlock(&kheap_lock);
 	return (void *)found_va;
 	//TODO: [PROJECT'25.BONUS#3] FAST PAGE ALLOCATOR
@@ -292,18 +208,18 @@ void kfree(void* virtual_address)
 	}
 	else if (va >= kheapPageAllocStart && va < KERNEL_HEAP_MAX)
 	{
-		kheap *entry = table_lookup(va,TABLE_SIZE);
-		if (entry == NULL)
+		uint32 numPages = NumPages[hash(va)];
+		if (numPages == 0)
 		{
 			cprintf("kfree: address not found\n");
 			release_kspinlock(&kheap_lock);
 			return;
 		}
 
-		for (uint32 i = 0; i < entry->numPagesORva; i++)
+		for (uint32 i = 0; i < numPages; i++)
 			return_page((void *)(va + i * PAGE_SIZE));
 
-		if (va + entry->numPagesORva * PAGE_SIZE == kheapPageAllocBreak)
+		if (va + numPages * PAGE_SIZE == kheapPageAllocBreak)
 		{
 			while (kheapPageAllocBreak > kheapPageAllocStart &&
 				   kheap_physical_address(kheapPageAllocBreak - PAGE_SIZE) == 0)
@@ -311,7 +227,14 @@ void kfree(void* virtual_address)
 				kheapPageAllocBreak -= PAGE_SIZE;
 			}
 		}
-		entry_delete(va,TABLE_SIZE);
+//		else{
+//			struct freepages *new_freepage = alloc_block(sizeof(struct freepages));
+//			new_freepage->va =(uint32)va;
+//			new_freepage->numPages =numPages;
+//			LIST_INSERT_TAIL(&freepage, new_freepage);
+//		}
+
+		NumPages[hash(va)] = 0;
 	}
 	else
 	{
@@ -332,7 +255,7 @@ unsigned int kheap_virtual_address(unsigned int physical_address)
 	//Your code is here
 	//Comment the following line
 
-	return physical_to_virtual(ptr_page_directory, physical_address);
+    return physical_to_virtual(ptr_page_directory,physical_address);
 	/*EFFICIENT IMPLEMENTATION ~O(1) IS REQUIRED */
 }
 
@@ -378,53 +301,46 @@ void *krealloc(void *virtual_address, uint32 new_size)
     uint32 old_va = (uint32)virtual_address;
     if (old_va >= KERNEL_HEAP_START && old_va < dynAllocEnd) {
         uint32 old_size = get_block_size(virtual_address);
-        if (new_size <= old_size) {
+        if (new_size <= old_size)
             return virtual_address;
-        }
         void *new_block = NULL;
-        if (new_size <= DYN_ALLOC_MAX_BLOCK_SIZE) {
+        if (new_size <= DYN_ALLOC_MAX_BLOCK_SIZE)
             new_block = alloc_block(new_size);
-        } else {
+        else
             new_block = kmalloc(new_size);
-        }
-
-        if (new_block == NULL) {
+        if (new_block == NULL)
             return NULL;
-        }
-
         memcpy(new_block, virtual_address, old_size);
         free_block(virtual_address);
-
         return new_block;
     }
+
     acquire_kspinlock(&kheap_lock);
-    kheap *info = table_lookup(old_va,TABLE_SIZE);
-    if (info == NULL) {
+    uint32 old_pages = NumPages[hash(old_va)];
+    if (old_pages == 0) {
         release_kspinlock(&kheap_lock);
         return NULL;
     }
 
-    uint32 old_pages = info->numPagesORva;
     uint32 old_bytes = old_pages * PAGE_SIZE;
     uint32 new_pages = ROUNDUP(new_size, PAGE_SIZE) / PAGE_SIZE;
+
     if (new_pages <= old_pages) {
         if (new_pages < old_pages) {
             uint32 first_free_va = old_va + new_pages * PAGE_SIZE;
-            for (uint32 i = 0; i < (old_pages - new_pages); ++i) {
+            for (uint32 i = 0; i < (old_pages - new_pages); ++i)
                 return_page((void*)(first_free_va + i * PAGE_SIZE));
-            }
-            info->numPagesORva = new_pages;
-
+        	NumPages[hash(old_va)] = new_pages;
             if (old_va + old_pages * PAGE_SIZE == kheapPageAllocBreak) {
                 while (kheapPageAllocBreak > kheapPageAllocStart &&
-                       kheap_physical_address(kheapPageAllocBreak - PAGE_SIZE) == 0) {
+                       kheap_physical_address(kheapPageAllocBreak - PAGE_SIZE) == 0)
                     kheapPageAllocBreak -= PAGE_SIZE;
-                }
             }
         }
         release_kspinlock(&kheap_lock);
         return virtual_address;
     }
+
     uint32 needed = new_pages - old_pages;
     uint32 next_va = old_va + old_pages * PAGE_SIZE;
     bool can_expand = 1;
@@ -436,23 +352,24 @@ void *krealloc(void *virtual_address, uint32 new_size)
     }
 
     if (can_expand) {
-        for (uint32 i = 0; i < needed; ++i) {
+        for (uint32 i = 0; i < needed; ++i)
             get_page((void*)(next_va + i * PAGE_SIZE));
-        }
-        info->numPagesORva = new_pages;
+    	NumPages[hash(old_va)] = new_pages;
         if (old_va + new_pages * PAGE_SIZE > kheapPageAllocBreak)
             kheapPageAllocBreak = old_va + new_pages * PAGE_SIZE;
-
         release_kspinlock(&kheap_lock);
         return virtual_address;
     }
+
     release_kspinlock(&kheap_lock);
     void *new_va = kmalloc(new_size);
-    if (new_va == NULL) {
+    if (new_va == NULL)
         return NULL;
-    }
+
     uint32 copy_bytes = old_bytes;
-    if (new_size < copy_bytes) copy_bytes = new_size;
+    if (new_size < copy_bytes)
+        copy_bytes = new_size;
+
     memcpy(new_va, virtual_address, copy_bytes);
     kfree(virtual_address);
     return new_va;

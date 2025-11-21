@@ -112,15 +112,15 @@ inline uint32 physical_to_virtual(uint32* directory, uint32 physical_address)
 {
 	//TODO: PRACTICE: fill this function.
 	//Comment the following line
-//	panic("Function is not implemented yet!");
-	if (physical_address == 0)
-		return 0;
-	unsigned int offset = PGOFF(physical_address);
-	uint32 pa_page = ROUNDDOWN(physical_address, PAGE_SIZE);
-	kheap *tmp = table_lookup(pa_page,REV_TABLE_SIZE);
-	if (tmp == NULL)
-		return 0;
-	return tmp->numPagesORva + offset;
+	uint32 offset = PGOFF(physical_address);
+    struct FrameInfo *f = to_frame_info(physical_address);
+    if (f == NULL)
+        return 0;
+
+    if (f->va == 0)
+        return 0;
+
+    return f->va + offset;
 }
 
 //===============================
