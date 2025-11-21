@@ -97,76 +97,78 @@ void* kmalloc(unsigned int size)
 	uint32 ptr_va = kheapPageAllocStart;
 	uint32 start_va = 0, free_pages = 0;
 	uint32 best_fit_va = 0, worst_fit_va = 0, worst_fit_size = 0;
+//	cprintf("break=%x alloc = %d\n",kheapPageAllocBreak,numPages);
+//	while (ptr_va < kheapPageAllocBreak)
+//	{
+//		if (kheap_physical_address(ptr_va) == 0)
+//		{
+//			if (free_pages == 0)
+//				start_va = ptr_va;
+//			free_pages++;
+//		}
+//		else
+//		{
+//			if (free_pages >= numPages)
+//			{
+//				if (free_pages == numPages)
+//				{
+//					best_fit_va = start_va;
+//					break;
+//				}
+//				else if (free_pages > worst_fit_size)
+//				{
+//					worst_fit_size = free_pages;
+//					worst_fit_va = start_va;
+//				}
+//			}
+//			free_pages = 0;
+//		}
+//		ptr_va += PAGE_SIZE;
+//	}
 
-	while (ptr_va < kheapPageAllocBreak)
-	{
-		if (kheap_physical_address(ptr_va) == 0)
-		{
-			if (free_pages == 0)
-				start_va = ptr_va;
-			free_pages++;
-		}
-		else
-		{
-			if (free_pages >= numPages)
-			{
-				if (free_pages == numPages)
-				{
-					best_fit_va = start_va;
-					break;
-				}
-				else if (free_pages > worst_fit_size)
-				{
-					worst_fit_size = free_pages;
-					worst_fit_va = start_va;
-				}
+	struct freepages *vp;
+	struct freepages *best;
+	struct freepages *worst;
+	LIST_FOREACH(vp, &freepage) {
+		if(vp->numPages == numPages){
+			if(best_fit_va > vp->va || best_fit_va == 0){
+				best_fit_va = vp->va;
+				best = vp;
 			}
-			free_pages = 0;
 		}
-		ptr_va += PAGE_SIZE;
+		else if(vp->numPages > numPages){
+			if(worst_fit_size < vp->numPages){
+				worst_fit_size = vp->numPages;
+				worst_fit_va = vp->va;
+				worst = vp;
+			}
+			else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
+				worst_fit_size = vp->numPages;
+				worst_fit_va = vp->va;
+				worst = vp;
+			}
+		}
 	}
 
-//	struct freepages *vp;
-//	struct freepages *best;
-//	struct freepages *worst;
-//	LIST_FOREACH(vp, &freepage) {
-//		if(vp->numPages == numPages){
-//			if(best_fit_va > vp->va || best_fit_va == 0){
-//				best_fit_va = vp->va;
-//				best = vp;
-//			}
-//		}
-//		else if(vp->numPages > numPages){
-//			if(worst_fit_size < vp->numPages){
-//				worst_fit_size = vp->numPages;
-//				worst_fit_va = vp->va;
-//				worst = vp;
-//			}
-//			else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
-//				worst_fit_size = vp->numPages;
-//				worst_fit_va = vp->va;
-//				worst = vp;
-//			}
+
+//	if (best_fit_va == 0 && free_pages >= numPages)
+//	{
+//		if (free_pages == numPages)
+//			best_fit_va = start_va;
+//		else if (free_pages > worst_fit_size)
+//		{
+//			worst_fit_size = free_pages;
+//			worst_fit_va = start_va;
 //		}
 //	}
 
-
-	if (best_fit_va == 0 && free_pages >= numPages)
-	{
-		if (free_pages == numPages)
-			best_fit_va = start_va;
-		else if (free_pages > worst_fit_size)
-		{
-			worst_fit_size = free_pages;
-			worst_fit_va = start_va;
-		}
-	}
-
 	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : kheapPageAllocBreak);
-//	if(found_va == worst->va && found_va != 0)
-//		LIST_REMOVE(&freepage, worst);
-//	else if(found_va == best->va && found_va != 0)
-//		LIST_REMOVE(&freepage, best);
+	if(found_va == worst->va && found_va != 0){
+		worst->va += (numPages * PAGE_SIZE);
+		worst->numPages -= numPages;
+	}
+	else if(found_va == best->va && found_va != 0)
+		LIST_REMOVE(&freepage, best);
 	if (found_va > KERNEL_HEAP_MAX - allocSize)
 	{
 		release_kspinlock(&kheap_lock);
@@ -219,6 +221,7 @@ void kfree(void* virtual_address)
 		for (uint32 i = 0; i < numPages; i++)
 			return_page((void *)(va + i * PAGE_SIZE));
 
+
 		if (va + numPages * PAGE_SIZE == kheapPageAllocBreak)
 		{
 			while (kheapPageAllocBreak > kheapPageAllocStart &&
@@ -227,13 +230,42 @@ void kfree(void* virtual_address)
 				kheapPageAllocBreak -= PAGE_SIZE;
 			}
 		}
-//		else{
-//			struct freepages *new_freepage = alloc_block(sizeof(struct freepages));
-//			new_freepage->va =(uint32)va;
-//			new_freepage->numPages =numPages;
-//			LIST_INSERT_TAIL(&freepage, new_freepage);
-//		}
+		else {
+		    struct freepages *prev = NULL;
+		    struct freepages *next = NULL;
+		    struct freepages *vp;
 
+		    uint32 end_va   = va + numPages * PAGE_SIZE;
+
+		    LIST_FOREACH(vp, &freepage) {
+		        if (vp->va + vp->numPages * PAGE_SIZE == va)
+		            prev = vp;
+
+		        if (vp->va == end_va)
+		            next = vp;
+		    }
+
+		    if (prev && next) {
+		        prev->numPages += numPages + next->numPages;
+		        LIST_REMOVE(&freepage, next);
+		        free_block(next);
+		    }
+		    else if (prev) {
+		        prev->numPages += numPages;
+		    }
+		    else if (next) {
+		        next->va = va;
+		        next->numPages += numPages;
+		    }
+		    else {
+		        struct freepages *new_freepage = alloc_block(sizeof(struct freepages));
+		        new_freepage->va = va;
+		        new_freepage->numPages = numPages;
+		        LIST_INSERT_TAIL(&freepage, new_freepage);
+//		        cprintf("Lva=%x Lnp=%d\n",new_freepage->va,new_freepage->numPages);
+		    }
+		}
+//		cprintf("va=%x np=%d\n",va,numPages);
 		NumPages[hash(va)] = 0;
 	}
 	else
