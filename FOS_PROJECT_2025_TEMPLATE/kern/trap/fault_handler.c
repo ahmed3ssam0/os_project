@@ -166,6 +166,33 @@ void fault_handler(struct Trapframe *tf)
 			//(e.g. pointing to unmarked user heap page, kernel or wrong access rights),
 			//your code is here
 
+//			int perms = pt_get_page_permissions(faulted_env->env_page_directory, fault_va);
+//			if (fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)
+//			{
+//				if ((perms & PERM_UHPAGE) == 0)
+//				{
+//					cprintf("Invalid access: unmarked user heap page\n");
+//					env_exit();
+//					return;
+//				}
+//			}
+//
+//			// Case 2: Kernel space access
+//			if (fault_va >= KERNEL_BASE)
+//			{
+//				cprintf("Invalid access: trying to access kernel space!\n");
+//				env_exit();
+//				return;
+//			}
+//
+//			// Case 3: Read-only page
+//			if ((perms & PERM_PRESENT) && !(perms & PERM_WRITEABLE))
+//			{
+//				cprintf("Invalid access: tried to write to read-only page\n");
+//				env_exit();
+//				return;
+//			}
+
 			/*============================================================================================*/
 		}
 
@@ -259,6 +286,34 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 		//Your code is here
 		//Comment the following line
 		panic("page_fault_handler().PLACEMENT is not implemented yet...!!");
+
+		uint32 virtual_address = ROUNDDOWN(fault_va, PAGE_SIZE);
+		struct FrameInfo* frame_ptr = NULL;
+		int ret = allocate_frame(&frame_ptr);
+		if(ret != 0)
+			panic("page_fault_handler: can't allocate frame");
+
+		ret = map_frame(faulted_env->env_page_directory, frame_ptr, virtual_address, PERM_WRITEABLE | PERM_USER);
+		if(ret != 0)
+				panic("page_fault_handler: can't map the frame");
+
+		ret = pf_read_env_page(faulted_env, (void*)fault_va);
+		if (ret == E_PAGE_NOT_EXIST_IN_PF)
+		{
+			if ((virtual_address >= USTACKBOTTOM && virtual_address < USTACKTOP) ||
+				(virtual_address >= USER_HEAP_START && virtual_address < USER_HEAP_MAX)){
+
+//				uint32 frame_physical_address = to_physical_address(frame_ptr);
+//				memset((void *)kheap_virtual_address(frame_physical_address), 0, PAGE_SIZE);
+			}
+			else
+				panic("Invalid page fault at virtual_address = %x", virtual_address);
+		}
+
+		struct WorkingSetElement* Element = env_page_ws_list_create_element(faulted_env, virtual_address);
+		LIST_INSERT_TAIL(&(faulted_env->page_WS_list), Element);
+		faulted_env->page_last_WS_element = Element;
+
 	}
 	else
 	{

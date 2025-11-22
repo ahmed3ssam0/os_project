@@ -905,7 +905,23 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	//Your code is here
 	//Comment the following line
 	panic("create_user_kern_stack() is not implemented yet...!!");
-
+	int num_pages = KERNEL_STACK_SIZE / PAGE_SIZE;
+	uint32 guard_va = __cur_k_stk;
+	uint32 map_va = __cur_k_stk + PAGE_SIZE;
+	for(int i = 1; i < num_pages; i++){
+		struct FrameInfo *frame = NULL;
+		if (allocate_frame(&frame) != 0){
+			panic("create_user_kern_stack: frame allocation failed");
+		}
+		int perms = (PERM_PRESENT | PERM_WRITEABLE | PERM_USER);
+		int ret = map_frame(ptr_user_page_directory, frame, map_va, perms);
+		if (ret != 0){
+			panic("create_user_kern_stack: map_frame failed");
+		}
+		map_va += PAGE_SIZE;
+	}
+	__cur_k_stk += KERNEL_STACK_SIZE;
+	return (void*)guard_va;
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)
