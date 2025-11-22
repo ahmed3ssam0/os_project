@@ -122,7 +122,7 @@ void *alloc_block(uint32 size)
 	nearest_pow2_num++;
 
 	if (nearest_pow2_num < DYN_ALLOC_MIN_BLOCK_SIZE) nearest_pow2_num = DYN_ALLOC_MIN_BLOCK_SIZE;
-	uint32 power = 32 - 1 - __builtin_clz(nearest_pow2_num);
+	uint32 power = 32 - 1 - __builtin_clz(nearest_pow2_num); //__builtin_clz: counting leading zeros
 
 	int free_block_idx = power - LOG2_MIN_SIZE;
 	struct BlockElement *blk = LIST_FIRST(&freeBlockLists[free_block_idx]);
@@ -194,8 +194,29 @@ void free_block(void *va)
 
 	//TODO: [PROJECT'25.GM#1] DYNAMIC ALLOCATOR - #4 free_block
 	//Your code is here
+	uint32 blk_sz = get_block_size(va);
+	uint32 power = 32 - 1 - __builtin_clz(blk_sz); //__builtin_clz: counting leading zeros
+	int free_block_idx = power - LOG2_MIN_SIZE;
+
+	struct PageInfoElement* blk_page = to_page_info((uint32)va);
+	struct BlockElement* blk = (struct BlockElement*)va;
+	LIST_INSERT_TAIL(&freeBlockLists[free_block_idx], blk);
+	blk_page->num_of_free_blocks++;
+
+	if (blk_page->num_of_free_blocks == PAGE_SIZE / blk_sz) {
+		struct BlockElement* del_blk;
+		LIST_FOREACH(del_blk, &freeBlockLists[free_block_idx]) {
+			LIST_REMOVE(&freeBlockLists[free_block_idx], del_blk);
+		}
+
+		blk_page->block_size = 0;
+		blk_page->num_of_free_blocks = 0;
+
+		return_page((void*)to_page_va(blk_page));
+		LIST_INSERT_TAIL(&freePagesList, blk_page);
+	}
 	//Comment the following line
-	panic("free_block() Not implemented yet");
+//	panic("free_block() Not implemented yet");
 }
 
 //==================================================================================//
