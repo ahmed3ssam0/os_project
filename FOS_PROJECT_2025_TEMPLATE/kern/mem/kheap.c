@@ -47,7 +47,6 @@ void init_array() {
 uint32 hash(uint32 va) {
     return (va - KERNEL_HEAP_START) >> 12;
 }
-
 //================================================
 int get_page(void* va)
 {
@@ -94,73 +93,36 @@ void* kmalloc(unsigned int size)
 	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
 	uint32 numPages = allocSize / PAGE_SIZE;
 
-	uint32 ptr_va = kheapPageAllocStart;
-	uint32 start_va = 0, free_pages = 0;
 	uint32 best_fit_va = 0, worst_fit_va = 0, worst_fit_size = 0;
-//	cprintf("break=%x alloc = %d\n",kheapPageAllocBreak,numPages);
-//	while (ptr_va < kheapPageAllocBreak)
-//	{
-//		if (kheap_physical_address(ptr_va) == 0)
-//		{
-//			if (free_pages == 0)
-//				start_va = ptr_va;
-//			free_pages++;
-//		}
-//		else
-//		{
-//			if (free_pages >= numPages)
-//			{
-//				if (free_pages == numPages)
-//				{
-//					best_fit_va = start_va;
-//					break;
-//				}
-//				else if (free_pages > worst_fit_size)
-//				{
-//					worst_fit_size = free_pages;
-//					worst_fit_va = start_va;
-//				}
-//			}
-//			free_pages = 0;
-//		}
-//		ptr_va += PAGE_SIZE;
-//	}
 
 	struct freepages *vp;
 	struct freepages *best;
 	struct freepages *worst;
 	LIST_FOREACH(vp, &freepage) {
-		if(vp->numPages == numPages){
-			if(best_fit_va > vp->va || best_fit_va == 0){
-				best_fit_va = vp->va;
-				best = vp;
+		if(vp->va < kheapPageAllocBreak){
+			if(vp->numPages == numPages){
+				if(best_fit_va > vp->va || best_fit_va == 0){
+					best_fit_va = vp->va;
+					best = vp;
+				}
+			}
+			else if(vp->numPages > numPages){
+				if(worst_fit_size < vp->numPages){
+					worst_fit_size = vp->numPages;
+					worst_fit_va = vp->va;
+					worst = vp;
+				}
+				else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
+					worst_fit_size = vp->numPages;
+					worst_fit_va = vp->va;
+					worst = vp;
+				}
 			}
 		}
-		else if(vp->numPages > numPages){
-			if(worst_fit_size < vp->numPages){
-				worst_fit_size = vp->numPages;
-				worst_fit_va = vp->va;
-				worst = vp;
-			}
-			else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
-				worst_fit_size = vp->numPages;
-				worst_fit_va = vp->va;
-				worst = vp;
-			}
+		else{
+			LIST_REMOVE(&freepage, vp);
 		}
 	}
-
-
-//	if (best_fit_va == 0 && free_pages >= numPages)
-//	{
-//		if (free_pages == numPages)
-//			best_fit_va = start_va;
-//		else if (free_pages > worst_fit_size)
-//		{
-//			worst_fit_size = free_pages;
-//			worst_fit_va = start_va;
-//		}
-//	}
 
 	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : kheapPageAllocBreak);
 	if(found_va == worst->va && found_va != 0){
@@ -262,15 +224,12 @@ void kfree(void* virtual_address)
 		        new_freepage->va = va;
 		        new_freepage->numPages = numPages;
 		        LIST_INSERT_TAIL(&freepage, new_freepage);
-//		        cprintf("Lva=%x Lnp=%d\n",new_freepage->va,new_freepage->numPages);
 		    }
 		}
-//		cprintf("va=%x np=%d\n",va,numPages);
 		NumPages[hash(va)] = 0;
 	}
 	else
 	{
-		release_kspinlock(&kheap_lock);
 		panic("kfree: invalid virtual address!");
 		return;
 	}
