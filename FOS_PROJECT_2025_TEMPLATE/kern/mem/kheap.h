@@ -17,12 +17,10 @@
 #define KHP_PLACE_WORSTFIT 	0x4
 #define KHP_PLACE_CUSTOMFIT 0x5
 
+//$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 uint32 NumPages[NUM_OF_KHEAP_PAGES];
 void init_array();
-uint32 PageNum(uint32 va);
-void entry_insert(uint32 va, uint32 numPages);
-uint32 lookup(uint32 va);
-void entry_delete(uint32 va);
+uint32 hash(uint32 va);
 
 LIST_HEAD(FreePages,freepages);
 struct freepages{
@@ -31,7 +29,7 @@ struct freepages{
     LIST_ENTRY(freepages) prev_next_info;
 };
 struct FreePages freepage;
-
+//$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 //TODO: [PROJECT'25.GM#2] KERNEL HEAP - #0 Page Alloc Limits [GIVEN]
 uint32 kheapPageAllocStart ;
 uint32 kheapPageAllocBreak ;

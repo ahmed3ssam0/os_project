@@ -75,20 +75,19 @@ void* kmalloc(unsigned int size)
 	//TODO: [PROJECT'25.GM#2] KERNEL HEAP - #1 kmalloc
 	//Your code is here
 	//Comment the following line
-	acquire_kspinlock(&kheap_lock);
+
 	if (size == 0)
 	{
-		release_kspinlock(&kheap_lock);
 		return NULL;
 	}
 
 	if (size <= DYN_ALLOC_MAX_BLOCK_SIZE)
 	{
 		void *blk = alloc_block(size);
-		release_kspinlock(&kheap_lock);
 		return blk;
 	}
 
+	acquire_kspinlock(&kheap_lock);
 	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
 	uint32 numPages = allocSize / PAGE_SIZE;
 
@@ -164,17 +163,16 @@ void kfree(void* virtual_address)
 	if (virtual_address == NULL)
 		return;
 
-	acquire_kspinlock(&kheap_lock);
 	uint32 va = (uint32)virtual_address;
 
 	if (va >= KERNEL_HEAP_START && va < dynAllocEnd)
 	{
 		free_block(virtual_address);
-		release_kspinlock(&kheap_lock);
 		return;
 	}
 	else if (va >= kheapPageAllocStart && va < KERNEL_HEAP_MAX)
 	{
+		acquire_kspinlock(&kheap_lock);
 		uint32 numPages = NumPages[hash(va)];
 		if (numPages == 0)
 		{
