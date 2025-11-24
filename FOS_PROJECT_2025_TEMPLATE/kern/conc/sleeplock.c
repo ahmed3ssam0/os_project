@@ -29,7 +29,19 @@ void acquire_sleeplock(struct sleeplock *lk)
 	//TODO: [PROJECT'25.IM#5] KERNEL PROTECTION: #4 SLEEP LOCK - acquire_sleeplock
 	//Your code is here
 	//Comment the following line
-	panic("acquire_sleeplock() is not implemented yet...!!");
+//	panic("acquire_sleeplock() is not implemented yet...!!");
+	struct Env *cur = get_cpu_proc();
+	if(cur != NULL){
+		acquire_kspinlock(&lk->lk);
+		while(lk->locked){
+			sleep(&lk->chan,&lk->lk);
+		}
+
+		lk->locked = 1;
+		lk->pid = cur->env_id;
+		strcpy(lk->name, cur->prog_name);
+		release_kspinlock(&lk->lk);
+	}
 }
 
 void release_sleeplock(struct sleeplock *lk)
@@ -37,7 +49,18 @@ void release_sleeplock(struct sleeplock *lk)
 	//TODO: [PROJECT'25.IM#5] KERNEL PROTECTION: #5 SLEEP LOCK - release_sleeplock
 	//Your code is here
 	//Comment the following line
-	panic("release_sleeplock() is not implemented yet...!!");
+//	panic("release_sleeplock() is not implemented yet...!!");
+	acquire_kspinlock(&lk->lk);
+
+	lk->locked = 0;
+	lk->pid = 0;
+	lk->name[0] = '\0';
+
+	if(queue_size(&lk->chan.queue) > 0){
+		wakeup_all(&lk->chan);
+	}
+
+	release_kspinlock(&lk->lk);
 }
 
 int holding_sleeplock(struct sleeplock *lk)

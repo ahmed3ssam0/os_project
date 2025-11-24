@@ -31,7 +31,22 @@ void sleep(struct Channel *chan, struct kspinlock* lk)
 	//TODO: [PROJECT'25.IM#5] KERNEL PROTECTION: #1 CHANNEL - sleep
 	//Your code is here
 	//Comment the following line
-	panic("sleep() is not implemented yet...!!");
+//	panic("sleep() is not implemented yet...!!");
+	struct Env *cur = get_cpu_proc();
+	if(cur != NULL){
+		acquire_kspinlock(&ProcessQueues.qlock);
+
+		cur->channel = chan;
+		cur->env_status = ENV_BLOCKED;
+		enqueue(&(chan->queue),cur);
+
+		release_kspinlock(lk);
+
+		sched();
+
+		release_kspinlock(&ProcessQueues.qlock);
+		acquire_kspinlock(lk);
+	}
 }
 
 //==================================================
@@ -46,7 +61,17 @@ void wakeup_one(struct Channel *chan)
 	//TODO: [PROJECT'25.IM#5] KERNEL PROTECTION: #2 CHANNEL - wakeup_one
 	//Your code is here
 	//Comment the following line
-	panic("wakeup_one() is not implemented yet...!!");
+//	panic("wakeup_one() is not implemented yet...!!");
+	acquire_kspinlock(&ProcessQueues.qlock);
+	if(queue_size(&chan->queue) > 0){
+		struct Env *wakeup = dequeue(&chan->queue);
+		if(wakeup){
+			wakeup->env_status = ENV_READY;
+			wakeup->channel = NULL;
+			sched_insert_ready(wakeup);
+		}
+	}
+	release_kspinlock(&ProcessQueues.qlock);
 }
 
 //====================================================
@@ -62,6 +87,16 @@ void wakeup_all(struct Channel *chan)
 	//TODO: [PROJECT'25.IM#5] KERNEL PROTECTION: #3 CHANNEL - wakeup_all
 	//Your code is here
 	//Comment the following line
-	panic("wakeup_all() is not implemented yet...!!");
+//	panic("wakeup_all() is not implemented yet...!!");
+	acquire_kspinlock(&ProcessQueues.qlock);
+	while(queue_size(&chan->queue) > 0){
+		struct Env *wakeup = dequeue(&chan->queue);
+		if(wakeup){
+			wakeup->env_status = ENV_READY;
+			wakeup->channel = NULL;
+			sched_insert_ready(wakeup);
+		}
+	}
+	release_kspinlock(&ProcessQueues.qlock);
 }
 
