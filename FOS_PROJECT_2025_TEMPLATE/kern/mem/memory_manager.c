@@ -299,7 +299,7 @@ void * create_page_table(uint32 *ptr_directory, const uint32 virtual_address)
 	//change this "return" according to your answer
 
 #if USE_KHEAP
-	cprintf("");
+	//cprintf("");
 	uint32 * ptr_page_table = kmalloc(PAGE_SIZE);
 	//cprintf("new table is created==================\n");
 	if(ptr_page_table == NULL)
