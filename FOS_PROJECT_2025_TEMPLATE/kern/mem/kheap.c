@@ -119,18 +119,18 @@ void* kmalloc(unsigned int size)
 		}
 		else{
 			LIST_REMOVE(&freepage, vp);
+			free_block(vp);
 		}
 	}
 
 	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : kheapPageAllocBreak);
 	if (worst && found_va == worst->va) {
-//	    cprintf("KMALLOC: using WORST fit block\n");
 		worst->va += numPages * PAGE_SIZE;
 		worst->numPages -= numPages;
 	}
 	else if (best && found_va == best->va) {
-//	    cprintf("KMALLOC: using BEST fit block (removing from list)\n");
 		LIST_REMOVE(&freepage, best);
+		free_block(best);
 	}
 
 	if (found_va > KERNEL_HEAP_MAX - allocSize)
@@ -366,4 +366,5 @@ void *krealloc(void *virtual_address, uint32 new_size)
     kfree(virtual_address);
     return new_va;
 }
+
 
