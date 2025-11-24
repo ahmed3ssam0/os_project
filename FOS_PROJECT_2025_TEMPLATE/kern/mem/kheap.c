@@ -94,8 +94,8 @@ void* kmalloc(unsigned int size)
 	uint32 best_fit_va = 0, worst_fit_va = 0, worst_fit_size = 0;
 
 	struct freepages *vp;
-	struct freepages *best;
-	struct freepages *worst;
+	struct freepages *best = NULL;
+	struct freepages *worst = NULL;
 	LIST_FOREACH(vp, &freepage) {
 		if(vp->va < kheapPageAllocBreak){
 			if(vp->numPages == numPages){
@@ -366,3 +366,4 @@ void *krealloc(void *virtual_address, uint32 new_size)
     kfree(virtual_address);
     return new_va;
 }
+
