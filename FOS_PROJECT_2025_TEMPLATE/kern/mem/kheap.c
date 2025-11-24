@@ -76,7 +76,6 @@ void* kmalloc(unsigned int size)
 	//Your code is here
 	//Comment the following line
 	acquire_kspinlock(&kheap_lock);
-
 	if (size == 0)
 	{
 		release_kspinlock(&kheap_lock);
@@ -125,12 +124,16 @@ void* kmalloc(unsigned int size)
 	}
 
 	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : kheapPageAllocBreak);
-	if(found_va == worst->va && found_va != 0){
-		worst->va += (numPages * PAGE_SIZE);
+	if (worst && found_va == worst->va) {
+//	    cprintf("KMALLOC: using WORST fit block\n");
+		worst->va += numPages * PAGE_SIZE;
 		worst->numPages -= numPages;
 	}
-	else if(found_va == best->va && found_va != 0)
+	else if (best && found_va == best->va) {
+//	    cprintf("KMALLOC: using BEST fit block (removing from list)\n");
 		LIST_REMOVE(&freepage, best);
+	}
+
 	if (found_va > KERNEL_HEAP_MAX - allocSize)
 	{
 		release_kspinlock(&kheap_lock);

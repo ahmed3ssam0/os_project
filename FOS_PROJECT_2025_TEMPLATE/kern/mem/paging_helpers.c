@@ -53,7 +53,16 @@ inline int pt_get_page_permissions(uint32* directory, uint32 virtual_address )
 {
 	//TODO: PRACTICE: fill this function.
 	//Comment the following line
-	panic("pt_get_page_permissions() is not implemented yet!");
+//	panic("pt_get_page_permissions() is not implemented yet!");
+	uint32 *page_table = NULL;
+	int ret = get_page_table(directory, virtual_address, &page_table);
+
+	 if(ret != 0 || page_table == NULL)
+		   return 0;
+
+	uint32 pt_entry = page_table[PTX(virtual_address)];
+	return pt_entry & 0xFFF; // lower 12 bits contain flags
+
 }
 
 //===============================

@@ -170,7 +170,7 @@ int allocate_frame(struct FrameInfo **ptr_frame_info)
 	if((*ptr_frame_info)->isBuffered)
 	{
 		/*MUST UN-COMMENT THIS LINE*/
-		//pt_clear_page_table_entry((*ptr_frame_info)->proc->env_page_directory,(*ptr_frame_info)->va);
+//		pt_clear_page_table_entry((*ptr_frame_info)->proc->env_page_directory,(*ptr_frame_info)->va);
 	}
 
 	/**********************************************************
@@ -299,6 +299,7 @@ void * create_page_table(uint32 *ptr_directory, const uint32 virtual_address)
 	//change this "return" according to your answer
 
 #if USE_KHEAP
+	cprintf("");
 	uint32 * ptr_page_table = kmalloc(PAGE_SIZE);
 	//cprintf("new table is created==================\n");
 	if(ptr_page_table == NULL)

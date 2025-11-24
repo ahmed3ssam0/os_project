@@ -764,8 +764,17 @@ static int program_segment_alloc_map_copy_workingset(struct Env *e, struct Progr
 
 	*allocated_pages = 0;
 	/*2015*/// Load max of 6 pages only for the segment that start with va = 200000 [EXCEPT tpp]
-	if (iVA == 0x200000 && strcmp(e->prog_name, "tpp")!=0)
-		remaining_ws_pages = remaining_ws_pages < 6 ? remaining_ws_pages:6 ;
+//	if (iVA == 0x200000 && strcmp(e->prog_name, "tpp")!=0)
+//		remaining_ws_pages = remaining_ws_pages < 6 ? remaining_ws_pages:6 ;
+	/*==========================================================================================*/
+	/*2025*/// DON'T Load segment that start with va = 200000 since it's for debugging stab and differ from QMUE to Bochs
+	if (iVA == 0x200000)
+		remaining_ws_pages = 0 ;
+	//In [tpp or tia's]: Load max of 9 pages only for the data segments that start with va = 803000
+	if (iVA == 0x803000 && (strcmp(e->prog_name, "tpp")==0 || strcmp(e->prog_name, "tia") ==0
+			|| strcmp(e->prog_name, "tia_slave1") == 0 || strcmp(e->prog_name, "tia_slave2") == 0
+			|| strcmp(e->prog_name, "tia_slave3") == 0 || strcmp(e->prog_name, "tia_slave4") == 0))
+		remaining_ws_pages = remaining_ws_pages < 9 ? remaining_ws_pages:9;
 	/*==========================================================================================*/
 	for (; iVA < end_vaddr && i<remaining_ws_pages; i++, iVA += PAGE_SIZE)
 	{
@@ -904,24 +913,12 @@ void* create_user_kern_stack(uint32* ptr_user_page_directory)
 	//TODO: [PROJECT'25.GM#3] FAULT HANDLER I - #1 create_user_kern_stack
 	//Your code is here
 	//Comment the following line
-	panic("create_user_kern_stack() is not implemented yet...!!");
-	int num_pages = KERNEL_STACK_SIZE / PAGE_SIZE;
-	uint32 guard_va = __cur_k_stk;
-	uint32 map_va = __cur_k_stk + PAGE_SIZE;
-	for(int i = 1; i < num_pages; i++){
-		struct FrameInfo *frame = NULL;
-		if (allocate_frame(&frame) != 0){
-			panic("create_user_kern_stack: frame allocation failed");
-		}
-		int perms = (PERM_PRESENT | PERM_WRITEABLE | PERM_USER);
-		int ret = map_frame(ptr_user_page_directory, frame, map_va, perms);
-		if (ret != 0){
-			panic("create_user_kern_stack: map_frame failed");
-		}
-		map_va += PAGE_SIZE;
-	}
-	__cur_k_stk += KERNEL_STACK_SIZE;
-	return (void*)guard_va;
+//	panic("create_user_kern_stack() is not implemented yet...!!");
+	void* stack_ptr = kmalloc(KERNEL_STACK_SIZE);
+	uint32 guard_page_addr = (uint32)stack_ptr;
+	pt_set_page_permissions(ptr_user_page_directory, guard_page_addr, 0, PERM_PRESENT);
+	return stack_ptr;
+
 	//allocate space for the user kernel stack.
 	//remember to leave its bottom page as a GUARD PAGE (i.e. not mapped)
 	//return a pointer to the start of the allocated space (including the GUARD PAGE)

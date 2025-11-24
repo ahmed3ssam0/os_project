@@ -178,6 +178,7 @@ void *alloc_block(uint32 size)
 	//TODO: [PROJECT'25.BONUS#1] DYNAMIC ALLOCATOR - block if no free block
 }
 
+
 //===========================
 // [4] FREE BLOCK:
 //===========================
