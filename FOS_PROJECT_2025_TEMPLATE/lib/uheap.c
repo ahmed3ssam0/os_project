@@ -11,7 +11,8 @@ int __firstTimeFlag = 1;
 void uheap_init()
 {
 	if(__firstTimeFlag)
-	{
+	{	 
+		LIST_INIT(&user_freepages);
 		initialize_dynamic_allocator(USER_HEAP_START, USER_HEAP_START + DYN_ALLOC_MAX_SIZE);
 		uheapPlaceStrategy = sys_get_uheap_strategy();
 		uheapPageAllocStart = dynAllocEnd + PAGE_SIZE;
@@ -81,13 +82,76 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable)
 	//==============================================================
 	//DON'T CHANGE THIS CODE========================================
 	uheap_init();
-	if (size == 0) return NULL ;
-	//==============================================================
+	//acquire_kspinlock(&uheap_lock);
+	if (size == 0)
+	{
+		//release_kspinlock(&uheap_lock);
+		return NULL;
+	}
 
+	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
+	uint32 numPages = allocSize / PAGE_SIZE;
+
+	uint32 best_fit_va = 0, worst_fit_va = 0, worst_fit_size = 0;
+
+	struct user_freepage *vp=NULL;
+	struct user_freepage *best=NULL;
+	struct user_freepage *worst=NULL;
+	LIST_FOREACH(vp, &user_freepages) {
+		if(vp->va < uheapPageAllocBreak){
+			if(vp->numPages == numPages){
+				if(best_fit_va > vp->va || best_fit_va == 0){
+					best_fit_va = vp->va;
+					best = vp;
+					}
+			}
+		else if(vp->numPages > numPages){
+		   if(worst_fit_size < vp->numPages){
+		       worst_fit_size = vp->numPages;
+			   worst_fit_va = vp->va;
+			   worst = vp;
+			}
+		else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
+			worst_fit_size = vp->numPages;
+			worst_fit_va = vp->va;
+			worst = vp;
+			  }
+		  }
+       }
+        else{
+	LIST_REMOVE(&user_freepages, vp);
+	free_block(vp);
+		}
+	}
+
+	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : uheapPageAllocBreak);
+	if (worst && found_va == worst->va) {
+		worst->va += numPages * PAGE_SIZE;
+		worst->numPages -= numPages;
+		}
+		else if (best && found_va == best->va) {
+			LIST_REMOVE(&user_freepages, best);
+				free_block(best);
+		}
+
+	   if (found_va > USER_HEAP_MAX - allocSize){
+		//release_kspinlock(&uheap_lock);
+		return NULL;
+			}
+
+		if (found_va + allocSize > uheapPageAllocBreak)
+		  uheapPageAllocBreak = found_va + allocSize;
+
+			
+		int id=sys_create_shared_object(sharedVarName,size,isWritable,(void *)found_va);
+	        if (id<0)
+	        	return NULL;
+
+		  return (void *)found_va;
 	//TODO: [PROJECT'25.IM#3] SHARED MEMORY - #2 smalloc
 	//Your code is here
 	//Comment the following line
-	panic("smalloc() is not implemented yet...!!");
+	//panic("smalloc() is not implemented yet...!!");
 }
 
 //========================================
@@ -99,11 +163,82 @@ void* sget(int32 ownerEnvID, char *sharedVarName)
 	//DON'T CHANGE THIS CODE========================================
 	uheap_init();
 	//==============================================================
+    uint32 size = sys_size_of_shared_object(ownerEnvID, sharedVarName);
 
+	if (size == 0)
+		return NULL;
+
+	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
+	uint32 numPages = allocSize / PAGE_SIZE;
+
+	uint32 best_fit_va = 0, worst_fit_va = 0, worst_fit_size = 0;
+
+	struct user_freepage *vp = NULL;
+	struct user_freepage *best = NULL;
+	struct user_freepage *worst = NULL;
+	LIST_FOREACH(vp, &user_freepages)
+	{
+		if (vp->va < uheapPageAllocBreak)
+		{
+			if (vp->numPages == numPages)
+			{
+				if (best_fit_va > vp->va || best_fit_va == 0)
+				{
+					best_fit_va = vp->va;
+					best = vp;
+				}
+			}
+			else if (vp->numPages > numPages)
+			{
+				if (worst_fit_size < vp->numPages)
+				{
+					worst_fit_size = vp->numPages;
+					worst_fit_va = vp->va;
+					worst = vp;
+				}
+				else if (worst_fit_size == vp->numPages && worst_fit_va > vp->va)
+				{
+					worst_fit_size = vp->numPages;
+					worst_fit_va = vp->va;
+					worst = vp;
+				}
+			}
+		}
+		else
+		{
+			LIST_REMOVE(&user_freepages, vp);
+		}
+	}
+
+	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : uheapPageAllocBreak);
+	if (worst && found_va == worst->va)
+	{
+		worst->va += numPages * PAGE_SIZE;
+		worst->numPages -= numPages;
+	}
+	else if (best && found_va == best->va)
+	{
+		LIST_REMOVE(&user_freepages, best);
+	}
+
+	if (found_va > USER_HEAP_MAX - allocSize)
+	{
+		// release_kspinlock(&uheap_lock);
+		return NULL;
+	}
+
+	if (found_va + allocSize > uheapPageAllocBreak)
+		uheapPageAllocBreak = found_va + allocSize;
+	// sys_get_shared_object(int32 ownerID, char* shareName, void* virtual_address)
+	int id = sys_get_shared_object(ownerEnvID, sharedVarName, (void *)found_va);
+	if (id < 0)
+		return NULL;
+
+	return (void *)found_va;
 	//TODO: [PROJECT'25.IM#3] SHARED MEMORY - #4 sget
 	//Your code is here
 	//Comment the following line
-	panic("sget() is not implemented yet...!!");
+	//panic("sget() is not implemented yet...!!");
 }
 
 

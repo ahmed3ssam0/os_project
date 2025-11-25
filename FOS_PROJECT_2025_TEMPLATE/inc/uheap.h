@@ -12,6 +12,13 @@
 #define UHP_USE_BUDDY 0
 
 //TODO: [PROJECT'25.GM#2] USER HEAP - #0 Page Alloc Limits [GIVEN]
+LIST_HEAD(UserFreePages,user_freepage);
+struct user_freepage{
+    uint32 va;
+    uint32 numPages;
+    LIST_ENTRY(user_freepage) prev_next_info;
+};
+struct UserFreePages user_freepages;
 uint32 uheapPageAllocStart ;
 uint32 uheapPageAllocBreak ;
 uint32 uheapPlaceStrategy ;
