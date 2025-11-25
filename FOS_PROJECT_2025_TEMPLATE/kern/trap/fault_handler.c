@@ -332,135 +332,136 @@ int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct
 }
 
 // struct WS_List Active_WS_List;
+
 void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 {
 #if USE_KHEAP
-	struct WorkingSetElement *victimWSElement = NULL;
-	uint32 wsSize = LIST_SIZE(&(faulted_env->page_WS_list));
-#else
-	int iWS =faulted_env->page_last_WS_index;
-	uint32 wsSize = env_page_ws_get_size(faulted_env);
-#endif
-	if(wsSize < (faulted_env->page_WS_max_size))
+	if (isPageReplacmentAlgorithmOPTIMAL())
 	{
-		//TODO: [PROJECT'25.GM#3] FAULT HANDLER I - #3 placement
+		//TODO: [PROJECT'25.IM#1] FAULT HANDLER II - #1 Optimal Reference Stream
 		//Your code is here
 		//Comment the following line
-//		panic("page_fault_handler().PLACEMENT is not implemented yet...!!");
-
-		int ret = alloc_page(faulted_env->env_page_directory, fault_va, (PERM_WRITEABLE | PERM_USER ), 0);
-		if(ret != 0)
-			panic("page_fault_handler: can't allocate page");
-
-		ret = pf_read_env_page(faulted_env, (void*)fault_va);
-		if (ret == E_PAGE_NOT_EXIST_IN_PF)
-		{
-			if (!(fault_va >= USTACKBOTTOM && fault_va < USTACKTOP) && !(fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)) {
-					env_exit();
-			        return;
-			    }
+		// panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+		if(faulted_env->replacement == 1){
+			struct WorkingSetElement* ele;
+			LIST_FOREACH(ele, &faulted_env->page_WS_list){
+				struct WorkingSetElement* copy = kmalloc(sizeof(struct WorkingSetElement));
+				copy->virtual_address = ele->virtual_address;
+				// *copy = *ele;
+				LIST_INSERT_TAIL(&faulted_env->Active_WS_List, copy);
+			}
+			faulted_env->replacement = 0;
 		}
-		struct WorkingSetElement* Element = env_page_ws_list_create_element(faulted_env, fault_va);
-		LIST_INSERT_TAIL(&(faulted_env->page_WS_list), Element);
-		uint32 size = LIST_SIZE(&(faulted_env->page_WS_list));
-		if (size == faulted_env->page_WS_max_size)
-		{
-		    faulted_env->page_last_WS_element = LIST_FIRST(&faulted_env->page_WS_list);
+		uint32 round_faulted_va = ROUNDDOWN(fault_va, PAGE_SIZE);
+		
+		// the faulted element
+		struct WorkingSetElement* Element = env_page_ws_list_create_element(faulted_env, round_faulted_va);
+		
+		// the reference element
+		struct PageRefElement *ref_elem = kmalloc(sizeof(struct PageRefElement));
+		ref_elem->virtual_address = round_faulted_va;
+		
+		uint32 *frame_ptr = NULL;
+		struct FrameInfo *frame_info = get_frame_info(faulted_env->env_page_directory, round_faulted_va, &frame_ptr);
+
+		// If faulted page not in memory, read it from disk
+		if(frame_info == NULL){
+			//allocat page to the faulted page
+			int ret = alloc_page(faulted_env->env_page_directory, round_faulted_va, (PERM_WRITEABLE | PERM_USER ), 0);
+			if(ret != 0)
+				panic("page_fault_handler: can't allocate page");
+	
+			ret = pf_read_env_page(faulted_env, (void*)round_faulted_va);
+		}
+		else{
+			pt_set_page_permissions(faulted_env->env_page_directory, round_faulted_va, PERM_PRESENT, 0);
+		}
+
+		// check if the faulted page in the Active WS
+		bool found = 0;
+		struct WorkingSetElement* elem, *tmp;
+		int size = LIST_SIZE(&faulted_env->Active_WS_List);
+
+		LIST_FOREACH_SAFE(elem, &faulted_env->Active_WS_List, tmp){
+			if(ROUNDDOWN(elem->virtual_address, PAGE_SIZE) == round_faulted_va){
+				found = 1;
+				break;
+			}
+		}
+
+		// if Active WS is FULL and not in the Active WS, reset present & delete all its pages
+		if(found == 0){
+			if(size == faulted_env->page_WS_max_size){
+				LIST_FOREACH_SAFE(elem, &faulted_env->Active_WS_List, tmp){
+					pt_set_page_permissions(faulted_env->env_page_directory, elem->virtual_address, 0, PERM_PRESENT);
+					LIST_REMOVE(&faulted_env->Active_WS_List, elem);
+				}
+			}
+		}
+		if(found == 0 || frame_info == NULL){
+			LIST_INSERT_TAIL(&faulted_env->Active_WS_List, Element);
+			LIST_INSERT_TAIL(&faulted_env->referenceStreamList, ref_elem);
+			cprintf("number of references: %d", LIST_SIZE(&faulted_env->referenceStreamList));
 		}
 	}
 	else
 	{
-		if (isPageReplacmentAlgorithmOPTIMAL())
+		struct WorkingSetElement *victimWSElement = NULL;
+		uint32 wsSize = LIST_SIZE(&(faulted_env->page_WS_list));
+		if(wsSize < (faulted_env->page_WS_max_size))
 		{
-			//TODO: [PROJECT'25.IM#1] FAULT HANDLER II - #1 Optimal Reference Stream
+			//TODO: [PROJECT'25.GM#3] FAULT HANDLER I - #3 placement
 			//Your code is here
 			//Comment the following line
-			// panic("page_fault_handler().REPLACEMENT is not implemented yet... Hello World!!");
-			if(faulted_env->replacement == 1){
-				struct WorkingSetElement* ele;
-				LIST_FOREACH(ele, &faulted_env->page_WS_list){
-					struct WorkingSetElement* copy = kmalloc(sizeof(struct WorkingSetElement));
-					copy->virtual_address = ele->virtual_address;
-					// *copy = *ele;
-					LIST_INSERT_TAIL(&faulted_env->Active_WS_List, copy);
-				}
-				faulted_env->replacement = 0;
-			}
-			uint32 round_faulted_va = ROUNDDOWN(fault_va, PAGE_SIZE);
-			
-			// the faulted element
-			struct WorkingSetElement* Element = env_page_ws_list_create_element(faulted_env, round_faulted_va);
-			
-			// the reference element
-			struct PageRefElement *ref_elem = kmalloc(sizeof(struct PageRefElement));
-			ref_elem->virtual_address = round_faulted_va;
-			
-			uint32 *frame_ptr = NULL;
-			struct FrameInfo *frame_info = get_frame_info(faulted_env->env_page_directory, round_faulted_va, &frame_ptr);
+			// panic("page_fault_handler().PLACEMENT is not implemented yet...!!");
+			int ret = alloc_page(faulted_env->env_page_directory, fault_va, (PERM_WRITEABLE | PERM_USER ), 0);
+			if(ret != 0)
+				panic("page_fault_handler: can't allocate page");
 
-			// If faulted page not in memory, read it from disk
-			if(frame_info == NULL){
-				//allocat page to the faulted page
-				int ret = alloc_page(faulted_env->env_page_directory, round_faulted_va, (PERM_WRITEABLE | PERM_USER ), 0);
-				if(ret != 0)
-					panic("page_fault_handler: can't allocate page");
-		
-				ret = pf_read_env_page(faulted_env, (void*)round_faulted_va);
-			}
-			else{
-				pt_set_page_permissions(faulted_env->env_page_directory, round_faulted_va, PERM_PRESENT, 0);
-			}
-
-			// check if the faulted page in the Active WS
-			bool found = 0;
-			struct WorkingSetElement* elem, *tmp;
-			int size = LIST_SIZE(&faulted_env->Active_WS_List);
-
-			LIST_FOREACH_SAFE(elem, &faulted_env->Active_WS_List, tmp){
-				if(ROUNDDOWN(elem->virtual_address, PAGE_SIZE) == round_faulted_va){
-					found = 1;
-					break;
-				}
-			}
-
-			// if Active WS is FULL and not in the Active WS, reset present & delete all its pages
-			if(found == 0){
-				if(size == faulted_env->page_WS_max_size){
-					LIST_FOREACH_SAFE(elem, &faulted_env->Active_WS_List, tmp){
-						pt_set_page_permissions(faulted_env->env_page_directory, elem->virtual_address, 0, PERM_PRESENT);
-						LIST_REMOVE(&faulted_env->Active_WS_List, elem);
+			ret = pf_read_env_page(faulted_env, (void*)fault_va);
+			if (ret == E_PAGE_NOT_EXIST_IN_PF)
+			{
+				if (!(fault_va >= USTACKBOTTOM && fault_va < USTACKTOP) && !(fault_va >= USER_HEAP_START && fault_va < USER_HEAP_MAX)) {
+						env_exit();
+						return;
 					}
-				}
 			}
-			if(found == 0 || frame_info == NULL){
-				LIST_INSERT_TAIL(&faulted_env->Active_WS_List, Element);
-				LIST_INSERT_TAIL(&faulted_env->referenceStreamList, ref_elem);
-				cprintf("number of references: %d", LIST_SIZE(&faulted_env->referenceStreamList));
+			struct WorkingSetElement* Element = env_page_ws_list_create_element(faulted_env, fault_va);
+			LIST_INSERT_TAIL(&(faulted_env->page_WS_list), Element);
+			uint32 size = LIST_SIZE(&(faulted_env->page_WS_list));
+			if (size == faulted_env->page_WS_max_size)
+			{
+				faulted_env->page_last_WS_element = LIST_FIRST(&faulted_env->page_WS_list);
 			}
 		}
-		else if (isPageReplacmentAlgorithmCLOCK())
+		else
 		{
-			//TODO: [PROJECT'25.IM#1] FAULT HANDLER II - #3 Clock Replacement
-			//Your code is here
-			//Comment the following line
-			panic("Clock:page_fault_handler().REPLACEMENT is not implemented yet...!!");
-		}
-		else if (isPageReplacmentAlgorithmLRU(PG_REP_LRU_TIME_APPROX))
-		{
-			//TODO: [PROJECT'25.IM#6] FAULT HANDLER II - #2 LRU Aging Replacement
-			//Your code is here
-			//Comment the following line
-			panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
-		}
-		else if (isPageReplacmentAlgorithmModifiedCLOCK())
-		{
-			//TODO: [PROJECT'25.IM#6] FAULT HANDLER II - #3 Modified Clock Replacement
-			//Your code is here
-			//Comment the following line
-			panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+			if (isPageReplacmentAlgorithmCLOCK())
+			{
+				//TODO: [PROJECT'25.IM#1] FAULT HANDLER II - #3 Clock Replacement
+				//Your code is here
+				//Comment the following line
+				panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+			}
+			else if (isPageReplacmentAlgorithmLRU(PG_REP_LRU_TIME_APPROX))
+			{
+				//TODO: [PROJECT'25.IM#6] FAULT HANDLER II - #2 LRU Aging Replacement
+				//Your code is here
+				//Comment the following line
+				panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+			}
+			else if (isPageReplacmentAlgorithmModifiedCLOCK())
+			{
+				//TODO: [PROJECT'25.IM#6] FAULT HANDLER II - #3 Modified Clock Replacement
+				//Your code is here
+				//Comment the following line
+				panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+			}
 		}
 	}
+#endif
 }
+
 
 void __page_fault_handler_with_buffering(struct Env * curenv, uint32 fault_va)
 {
