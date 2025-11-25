@@ -20,7 +20,7 @@
 inline struct WorkingSetElement* env_page_ws_list_create_element(struct Env* e, uint32 virtual_address)
 {
 	assert(virtual_address >= 0 && virtual_address < USER_TOP);
-	struct WorkingSetElement *wse = kmalloc(sizeof(struct WorkingSetElement)) ;
+	struct WorkingSetElement *wse = kmalloc(sizeof(struct WorkingSetElement));
 	if (wse == NULL)
 	{
 		panic("can't create a new WS element");

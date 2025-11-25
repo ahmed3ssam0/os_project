@@ -112,6 +112,9 @@ struct Env {
 	LIST_ENTRY(Env) prev_next_info;	// Free list link pointers
 	int32 env_id;					// Unique environment identifier
 	int32 env_parent_id;			// env_id of this env's parent
+	bool replacement;
+	struct WS_List Active_WS_List;
+	
 	unsigned env_status;			// Status of the environment
 	int priority;					// Current priority
 	char prog_name[PROGNAMELEN];	// Program name (to print it via USER.cprintf in multitasking)
@@ -143,7 +146,8 @@ struct Env {
 	//page working set management
 	unsigned int page_WS_max_size;					//Max allowed size of WS
 #if USE_KHEAP
-	struct WS_List page_WS_list ;					//List of WS elements
+	// struct WS_List Active_WS_List;
+	struct WS_List page_WS_list;					//List of WS elements
 	struct WorkingSetElement* page_last_WS_element;	//ptr to last inserted WS element
 	struct PageRef_List referenceStreamList;		//List of page references stream to be used for OPTIMAL replacement strategy
 	uint32 *prepagedVAs;							//Initial virtual addresses after fetching the process into RAM

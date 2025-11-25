@@ -115,7 +115,7 @@ struct Env* env_create(char* user_program_name, unsigned int page_WS_size, unsig
 	/*THANKS to T58 - 2024/2025*/
 
 	struct Env* e = NULL;
-
+	
 	pushcli();
 	{
 		//[1] get pointer to the start of the "user_program_name" program in memory
@@ -966,6 +966,7 @@ void initialize_environment(struct Env* e, uint32* ptr_user_page_directory, unsi
 	int i;
 	e->env_page_directory = ptr_user_page_directory;
 	e->env_cr3 = phys_user_page_directory;
+	e->replacement = 1;
 
 	//copy the kernel area only (to avoid copying the currently shared objects)
 	for (i = 0 ; i < PDX(USER_TOP) ; i++)
@@ -1012,6 +1013,7 @@ void initialize_environment(struct Env* e, uint32* ptr_user_page_directory, unsi
 	{
 		LIST_INIT(&(e->page_WS_list));
 		LIST_INIT(&(e->referenceStreamList));
+		LIST_INIT(&(e->Active_WS_List));
 	}
 #else
 	{
