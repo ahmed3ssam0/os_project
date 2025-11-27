@@ -441,7 +441,71 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 				//TODO: [PROJECT'25.IM#1] FAULT HANDLER II - #3 Clock Replacement
 				//Your code is here
 				//Comment the following line
-				panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+				// panic("page_fault_handler().REPLACEMENT is not implemented yet...!!");
+				
+				struct WorkingSetElement *element;
+				bool found = 0;
+				uint32 round_faulted_va = ROUNDDOWN(fault_va, PAGE_SIZE);
+				LIST_FOREACH(element, &faulted_env->page_WS_list){
+					uint32 element_va = ROUNDDOWN(element->virtual_address, PAGE_SIZE);
+					if(element_va == round_faulted_va){
+						found = 1;
+						break;
+					}
+				}
+				// the element not found in the working set
+				if(!found){
+					
+					// alloc_page(faulted_env->env_page_directory, round_faulted_va, (PERM_WRITEABLE | PERM_USER | PERM_USED), 0);
+					bool replaced = 0;
+					while (!replaced)
+					{
+						uint32 last_WS_element_va = ROUNDDOWN(faulted_env->page_last_WS_element->virtual_address, PAGE_SIZE);
+						int perms = pt_get_page_permissions(faulted_env->env_page_directory, last_WS_element_va);
+						
+						if(faulted_env->page_last_WS_element->prev_next_info.le_next == NULL){
+							faulted_env->page_last_WS_element = LIST_FIRST(&faulted_env->page_WS_list);
+						}
+						else{
+							faulted_env->page_last_WS_element = faulted_env->page_last_WS_element->prev_next_info.le_next;
+						}
+
+						// make the used bit = 0
+						if((perms & PERM_USED)){
+							pt_set_page_permissions(faulted_env->env_page_directory, last_WS_element_va, 0, PERM_USED);	
+						}
+			
+						// replace the element
+						else{
+							// uint32 victim_va = ROUNDDOWN(faulted_env->page_last_WS_element->virtual_address, PAGE_SIZE);
+							uint32 *victim_PT_ptr = NULL;
+							struct FrameInfo *victim_frame = get_frame_info(faulted_env->env_page_directory, last_WS_element_va, &victim_PT_ptr);
+
+							if(perms & PERM_MODIFIED){
+								pf_update_env_page(faulted_env, last_WS_element_va, victim_frame);
+							}
+
+							
+							env_page_ws_invalidate(faulted_env, last_WS_element_va);
+
+							allocate_frame(&victim_frame);
+							int perms = (PERM_WRITEABLE | PERM_USER | PERM_USED);
+							map_frame(faulted_env->env_page_directory, victim_frame, round_faulted_va, perms);
+							int ret = pf_read_env_page(faulted_env, (void*)round_faulted_va);
+							
+							struct WorkingSetElement* Ele = env_page_ws_list_create_element(faulted_env, round_faulted_va);
+							if(faulted_env->page_last_WS_element->prev_next_info.le_prev == NULL)
+								LIST_INSERT_TAIL(&faulted_env->page_WS_list, Ele);
+							else
+								LIST_INSERT_BEFORE(&faulted_env->page_WS_list, faulted_env->page_last_WS_element, Ele);
+
+							replaced = 1;
+						}
+						
+					}
+					
+				}
+
 			}
 			else if (isPageReplacmentAlgorithmLRU(PG_REP_LRU_TIME_APPROX))
 			{
