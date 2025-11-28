@@ -382,7 +382,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 		struct WorkingSetElement* elem, *tmp;
 		int size = LIST_SIZE(&faulted_env->Active_WS_List);
 
-		LIST_FOREACH_SAFE(elem, &faulted_env->Active_WS_List, tmp){
+		LIST_FOREACH(elem, &faulted_env->Active_WS_List){
 			if(ROUNDDOWN(elem->virtual_address, PAGE_SIZE) == round_faulted_va){
 				found = 1;
 				break;
@@ -392,7 +392,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 		// if Active WS is FULL and not in the Active WS, reset present & delete all its pages
 		if(found == 0){
 			if(size == faulted_env->page_WS_max_size){
-				LIST_FOREACH_SAFE(elem, &faulted_env->Active_WS_List, tmp){
+				LIST_FOREACH(elem, &faulted_env->Active_WS_List){
 					pt_set_page_permissions(faulted_env->env_page_directory, elem->virtual_address, 0, PERM_PRESENT);
 					LIST_REMOVE(&faulted_env->Active_WS_List, elem);
 				}
