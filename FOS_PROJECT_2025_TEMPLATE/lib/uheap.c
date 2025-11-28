@@ -7,18 +7,19 @@
 //==============================================
 // [1] INITIALIZE USER HEAP:
 //==============================================
+struct uspinlock uheap_lock;
 int __firstTimeFlag = 1;
 void uheap_init()
 {
 	if(__firstTimeFlag)
-	{	 
-		LIST_INIT(&user_freepages);
+	{
 		initialize_dynamic_allocator(USER_HEAP_START, USER_HEAP_START + DYN_ALLOC_MAX_SIZE);
 		uheapPlaceStrategy = sys_get_uheap_strategy();
 		uheapPageAllocStart = dynAllocEnd + PAGE_SIZE;
 		uheapPageAllocBreak = uheapPageAllocStart;
-
 		__firstTimeFlag = 0;
+		LIST_INIT(&user_freepages);
+		init_uspinlock(&uheap_lock, "uheap_lock", 1);
 	}
 }
 
@@ -46,7 +47,9 @@ void return_page(void* va)
 //==================================================================================//
 //============================ REQUIRED FUNCTIONS ==================================//
 //==================================================================================//
-
+uint32 hash(uint32 va) {
+    return (va - USER_HEAP_START) >> 12;
+}
 //=================================
 // [1] ALLOCATE SPACE IN USER HEAP:
 //=================================
@@ -55,12 +58,78 @@ void* malloc(uint32 size)
 	//==============================================================
 	//DON'T CHANGE THIS CODE========================================
 	uheap_init();
-	if (size == 0) return NULL ;
+	if (size == 0) return NULL;
 	//==============================================================
 	//TODO: [PROJECT'25.IM#2] USER HEAP - #1 malloc
 	//Your code is here
 	//Comment the following line
-	panic("malloc() is not implemented yet...!!");
+//	panic("malloc() is not implemented yet...!!");
+	if (size <= DYN_ALLOC_MAX_BLOCK_SIZE)
+	{
+		void *blk = alloc_block(size);
+		return blk;
+	}
+
+	acquire_uspinlock(&uheap_lock);
+	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
+	uint32 numPages = allocSize / PAGE_SIZE;
+
+	uint32 best_fit_va = 0, worst_fit_va = 0, worst_fit_size = 0;
+
+	struct user_freepage *vp;
+	struct user_freepage *best = NULL;
+	struct user_freepage *worst = NULL;
+	LIST_FOREACH(vp, &user_freepages) {
+		if(vp->va < uheapPageAllocBreak){
+			if(vp->numPages == numPages){
+				if(best_fit_va > vp->va || best_fit_va == 0){
+					best_fit_va = vp->va;
+					best = vp;
+				}
+			}
+			else if(vp->numPages > numPages){
+				if(worst_fit_size < vp->numPages){
+					worst_fit_size = vp->numPages;
+					worst_fit_va = vp->va;
+					worst = vp;
+				}
+				else if(worst_fit_size == vp->numPages && worst_fit_va > vp->va){
+					worst_fit_size = vp->numPages;
+					worst_fit_va = vp->va;
+					worst = vp;
+				}
+			}
+		}
+		else{
+			LIST_REMOVE(&user_freepages, vp);
+			free_block(vp);
+		}
+	}
+
+	uint32 found_va = best_fit_va ? best_fit_va : (worst_fit_va ? worst_fit_va : uheapPageAllocBreak);
+	if (worst && found_va == worst->va) {
+		worst->va += numPages * PAGE_SIZE;
+		worst->numPages -= numPages;
+	}
+	else if (best && found_va == best->va) {
+		LIST_REMOVE(&user_freepages, best);
+		free_block(best);
+	}
+
+	if (found_va > USER_HEAP_MAX - allocSize)
+	{
+		release_uspinlock(&uheap_lock);
+		return NULL;
+	}
+//	cprintf("break=%x,va=%x",uheapPageAllocBreak,found_va);
+	if (found_va > uheapPageAllocBreak - allocSize)
+		uheapPageAllocBreak = found_va + allocSize;
+
+	sys_allocate_user_mem(found_va, allocSize);
+
+	UserNumPages[hash(found_va)] = numPages;
+	release_uspinlock(&uheap_lock);
+	return (void *)found_va;
 }
 
 //=================================
@@ -71,7 +140,84 @@ void free(void* virtual_address)
 	//TODO: [PROJECT'25.IM#2] USER HEAP - #3 free
 	//Your code is here
 	//Comment the following line
-	panic("free() is not implemented yet...!!");
+//	panic("free() is not implemented yet...!!");
+	if (virtual_address == NULL)
+		return;
+
+	uint32 va = (uint32)virtual_address;
+
+	if (va >= dynAllocStart && va < dynAllocEnd)
+	{
+		free_block(virtual_address);
+		return;
+	}
+	else if (va >= uheapPageAllocStart && va < USER_HEAP_MAX)
+	{
+		acquire_uspinlock(&uheap_lock);
+		uint32 numPages = UserNumPages[hash(va)];
+		if (numPages == 0)
+		{
+			cprintf("kfree: address not found\n");
+			release_uspinlock(&uheap_lock);
+			return;
+		}
+
+
+		sys_free_user_mem(va, numPages*PAGE_SIZE);
+		UserNumPages[hash(va)] = 0;
+		if (va + numPages * PAGE_SIZE == uheapPageAllocBreak)
+		{
+			while (uheapPageAllocBreak > uheapPageAllocStart &&
+					UserNumPages[hash(uheapPageAllocBreak - PAGE_SIZE)] == 0)
+			{
+				uheapPageAllocBreak -= PAGE_SIZE;
+			}
+			if(UserNumPages[hash(uheapPageAllocBreak - PAGE_SIZE)] != 0)
+				uheapPageAllocBreak += (PAGE_SIZE * (UserNumPages[hash(uheapPageAllocBreak - PAGE_SIZE)]-1));
+		}
+		else {
+			struct user_freepage *prev = NULL;
+			struct user_freepage *next = NULL;
+			struct user_freepage *vp;
+
+			uint32 end_va   = va + numPages * PAGE_SIZE;
+
+			LIST_FOREACH(vp, &user_freepages) {
+				if (vp->va + vp->numPages * PAGE_SIZE == va)
+					prev = vp;
+
+				if (vp->va == end_va)
+					next = vp;
+			}
+
+			if (prev && next) {
+				prev->numPages += numPages + next->numPages;
+				LIST_REMOVE(&user_freepages, next);
+				free_block(next);
+			}
+			else if (prev) {
+				prev->numPages += numPages;
+			}
+			else if (next) {
+				next->va = va;
+				next->numPages += numPages;
+			}
+			else {
+				struct user_freepage *new_freepage = alloc_block(sizeof(struct user_freepage));
+				new_freepage->va = va;
+				new_freepage->numPages = numPages;
+				LIST_INSERT_TAIL(&user_freepages, new_freepage);
+			}
+		}
+	}
+	else
+	{
+		panic("kfree: invalid virtual address!");
+		return;
+	}
+
+	release_uspinlock(&uheap_lock);
+
 }
 
 //=================================
@@ -82,10 +228,10 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable)
 	//==============================================================
 	//DON'T CHANGE THIS CODE========================================
 	uheap_init();
-	//acquire_kspinlock(&uheap_lock);
+	//acquire_uspinlock(&uheap_lock);
 	if (size == 0)
 	{
-		//release_kspinlock(&uheap_lock);
+		release_uspinlock(&uheap_lock);
 		return NULL;
 	}
 
@@ -135,14 +281,14 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable)
 		}
 
 	   if (found_va > USER_HEAP_MAX - allocSize){
-		//release_kspinlock(&uheap_lock);
+		release_uspinlock(&uheap_lock);
 		return NULL;
 			}
 
 		if (found_va + allocSize > uheapPageAllocBreak)
 		  uheapPageAllocBreak = found_va + allocSize;
 
-			
+
 		int id=sys_create_shared_object(sharedVarName,size,isWritable,(void *)found_va);
 	        if (id<0)
 	        	return NULL;
@@ -207,6 +353,7 @@ void* sget(int32 ownerEnvID, char *sharedVarName)
 		else
 		{
 			LIST_REMOVE(&user_freepages, vp);
+			free_block(vp);
 		}
 	}
 
@@ -219,11 +366,12 @@ void* sget(int32 ownerEnvID, char *sharedVarName)
 	else if (best && found_va == best->va)
 	{
 		LIST_REMOVE(&user_freepages, best);
+		free_block(best);
 	}
 
 	if (found_va > USER_HEAP_MAX - allocSize)
 	{
-		// release_kspinlock(&uheap_lock);
+		 release_uspinlock(&uheap_lock);
 		return NULL;
 	}
 
