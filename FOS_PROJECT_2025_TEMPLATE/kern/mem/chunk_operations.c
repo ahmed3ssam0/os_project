@@ -84,7 +84,6 @@ int allocate_chunk(uint32* page_directory, uint32 va, uint32 size, uint32 perms)
 	panic("allocate_chunk() is not implemented yet...!!");
 }
 
-
 //=====================================
 // 5) CALCULATE FREE SPACE:
 //=====================================
@@ -147,16 +146,16 @@ void* sys_sbrk(int numOfPages)
 //=====================================
 void allocate_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
 {
-	/*====================================*/
-	/*Remove this line before start coding*/
-//		inctst();
-//		return;
-	/*====================================*/
 
-	//TODO: [PROJECT'25.IM#2] USER HEAP - #2 allocate_user_mem
-	//Your code is here
-	//Comment the following line
-	panic("allocate_user_mem() is not implemented yet...!!");
+	uint32 *pt = NULL;
+    for (uint32 i = virtual_address; i < virtual_address + size; i+=PAGE_SIZE)
+    {
+        if (get_page_table(e->env_page_directory, i , &pt) == TABLE_NOT_EXIST)
+            create_page_table(e->env_page_directory, i);
+
+		pt_set_page_permissions(e->env_page_directory, i, PERM_USER|PERM_WRITEABLE|PERM_UHPAGE, 0);
+
+    }
 }
 
 //=====================================
@@ -173,7 +172,13 @@ void free_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
 	//TODO: [PROJECT'25.IM#2] USER HEAP - #4 free_user_mem
 	//Your code is here
 	//Comment the following line
-	panic("free_user_mem() is not implemented yet...!!");
+//	panic("free_user_mem() is not implemented yet...!!");
+    for (uint32 i = virtual_address; i < virtual_address + size; i+=PAGE_SIZE){
+		env_page_ws_invalidate(e,i);
+		pf_remove_env_page(e , i);
+    	unmap_frame(e->env_page_directory , i );
+    	pt_set_page_permissions(e->env_page_directory, i, 0, PERM_USER|PERM_WRITEABLE|PERM_UHPAGE);
+    }
 }
 
 //=====================================
