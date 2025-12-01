@@ -693,12 +693,27 @@ void env_set_priority(int envID, int priority)
 	//TODO: [PROJECT'25.IM#4] CPU SCHEDULING - #1 env_set_priority
 	//Your code is here
 	//Comment the following line
-	panic("env_set_priority() is not implemented yet...!!");
+//	panic("env_set_priority() is not implemented yet...!!");
+	acquire_kspinlock(&ProcessQueues.qlock);
+	struct Env* pro = NULL;
+	envid2env(envID, &pro, 0);
+	if (pro->env_status == ENV_READY) {
+		sched_remove_ready(pro);
+		pro->priority = priority;
+		pro->cts = 0;
+		sched_insert_ready(pro);
+	} else {
+		pro->priority = priority;
+		pro->cts = 0;
+	}
+	release_kspinlock(&ProcessQueues.qlock);
 }
+
 void sched_set_starv_thresh(uint32 starvThresh)
 {
 	//TODO: [PROJECT'25.IM#4] CPU SCHEDULING - #1 sched_set_starv_thresh
 	//Your code is here
 	//Comment the following line
-	panic("sched_set_starv_thresh() is not implemented yet...!!");
+//	panic("sched_set_starv_thresh() is not implemented yet...!!");
+	starvation_threshold = starvThresh;
 }

@@ -225,10 +225,16 @@ void sched_init_PRIRR(uint8 numOfPriorities, uint8 quantum, uint32 starvThresh)
 		//TODO: [PROJECT'25.IM#4] CPU SCHEDULING - #2 sched_init_PRIRR
 		//Your code is here
 		//Comment the following line
-		panic("sched_init_PRIRR() is not implemented yet...!!");
-
-
-
+//		panic("sched_init_PRIRR() is not implemented yet...!!");
+		quantums[0] = quantum;
+		num_of_ready_queues = numOfPriorities;
+		for (uint8 i = 0; i < numOfPriorities; i++) {
+			init_queue(&ProcessQueues.env_ready_queues[i]);
+		}
+		init_queue(&ProcessQueues.env_exit_queue);
+		init_queue(&ProcessQueues.env_new_queue);
+		sched_set_starv_thresh(starvThresh);
+		init_kspinlock(&ProcessQueues.qlock, "qlock");
 	}
 	//=========================================
 	//DON'T CHANGE THESE LINES=================
@@ -313,7 +319,21 @@ struct Env* fos_scheduler_PRIRR()
 	//TODO: [PROJECT'25.IM#4] CPU SCHEDULING - #3 fos_scheduler_PRIRR
 	//Your code is here
 	//Comment the following line
-	panic("fos_scheduler_PRIRR() is not implemented yet...!!");
+//	panic("fos_scheduler_PRIRR() is not implemented yet...!!");
+	struct Env* pro = get_cpu_proc();
+	if (pro != NULL) {
+		enqueue(&ProcessQueues.env_ready_queues[pro->priority], pro);
+		pro = NULL;
+	}
+
+	for (int i = 0; i < num_of_ready_queues; i++) {
+		if (queue_size(&ProcessQueues.env_ready_queues[i])){
+			kclock_set_quantum(quantums[0]);
+			return dequeue(&ProcessQueues.env_ready_queues[i]);
+		}
+	}
+	return pro;
+
 }
 
 //========================================
@@ -324,13 +344,26 @@ void clock_interrupt_handler(struct Trapframe* tf)
 {
 	if (isSchedMethodPRIRR())
 	{
+		acquire_kspinlock(&ProcessQueues.qlock);
 		//TODO: [PROJECT'25.IM#4] CPU SCHEDULING - #4 clock_interrupt_handler
 		//Your code is here
 		//Comment the following line
-		panic("clock_interrupt_handler() is not implemented yet...!!");
+//		panic("clock_interrupt_handler() is not implemented yet...!!");
+		struct Env* pro;
+		for (int i = 1; i < num_of_ready_queues; i++) {
+			int qsize = queue_size(&ProcessQueues.env_ready_queues[i]);
+			for (int j = 0; j < qsize; j++) {
+				pro = dequeue(&ProcessQueues.env_ready_queues[i]);
+				pro->cts++;
+				if (pro->cts >= starvation_threshold) {
+					pro->priority--;
+					pro->cts = 0;
+					sched_insert_ready(pro);
+				} else enqueue(&ProcessQueues.env_ready_queues[i], pro);
+			}
+		}
 
-
-
+		release_kspinlock(&ProcessQueues.qlock);
 	}
 
 	/********DON'T CHANGE THESE LINES***********/
