@@ -293,7 +293,7 @@ void *krealloc(void *virtual_address, uint32 new_size)
     uint32 old_va = (uint32)virtual_address;
     if (old_va >= KERNEL_HEAP_START && old_va < dynAllocEnd) {
         uint32 old_size = get_block_size(virtual_address);
-        if (new_size <= old_size)
+        if (new_size == old_size)
             return virtual_address;
         void *new_block = NULL;
         if (new_size <= DYN_ALLOC_MAX_BLOCK_SIZE)
@@ -366,5 +366,6 @@ void *krealloc(void *virtual_address, uint32 new_size)
     kfree(virtual_address);
     return new_va;
 }
+
 
 

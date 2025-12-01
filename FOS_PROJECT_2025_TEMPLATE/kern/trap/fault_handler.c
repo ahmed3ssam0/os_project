@@ -379,7 +379,7 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 
 		// check if the faulted page in the Active WS
 		bool found = 0;
-		struct WorkingSetElement* elem, *tmp;
+		struct WorkingSetElement* elem;
 		int size = LIST_SIZE(&faulted_env->Active_WS_List);
 
 		LIST_FOREACH(elem, &faulted_env->Active_WS_List){
