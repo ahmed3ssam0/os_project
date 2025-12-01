@@ -13,6 +13,7 @@
 #include <kern/mem/memory_manager.h>
 #include <kern/mem/kheap.h>
 
+
 //2014 Test Free(): Set it to bypass the PAGE FAULT on an instruction with this length and continue executing the next one
 // 0 means don't bypass the PAGE FAULT
 uint8 bypassInstrLength = 0;
@@ -269,6 +270,7 @@ int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct
 	//Your code is here
 	//Comment the following line
 	// panic("get_optimal_num_faults() is not implemented yet...!!");
+
 	int Active_WS[maxWSSize];
 	int Active_WS_size = 0;		
 	
@@ -295,10 +297,12 @@ int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct
 			continue;
 
 		faults++;
+		
 		//placement
 		if(Active_WS_size < maxWSSize){
 			Active_WS[Active_WS_size++] = ref->virtual_address;
 		}
+		
 		//Replacment
 		else{
 			int max_dist = -1;
@@ -317,13 +321,17 @@ int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct
 					}
 					future_ref = future_ref->prev_next_info.le_next;
 				}
-				if (future_ref == NULL)
-					dist = maxWSSize+10; //large number
-		
+				
+				if (future_ref == NULL){
+					index = i;
+					break;
+				}
+
 				if(dist > max_dist){
 					max_dist = dist;
 					index = i;
 				}
+
 			}
 			Active_WS[index] = ref->virtual_address;
 		}
