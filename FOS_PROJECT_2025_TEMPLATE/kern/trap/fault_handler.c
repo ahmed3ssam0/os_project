@@ -409,7 +409,6 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 		if(found == 0 || frame_info == NULL){
 			LIST_INSERT_TAIL(&faulted_env->Active_WS_List, Element);
 			LIST_INSERT_TAIL(&faulted_env->referenceStreamList, ref_elem);
-			cprintf("number of references: %d", LIST_SIZE(&faulted_env->referenceStreamList));
 		}
 	}
 	else
@@ -485,7 +484,6 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 			
 						// replace the element
 						else{
-							// uint32 victim_va = ROUNDDOWN(faulted_env->page_last_WS_element->virtual_address, PAGE_SIZE);
 							uint32 *victim_PT_ptr = NULL;
 							struct FrameInfo *victim_frame = get_frame_info(faulted_env->env_page_directory, last_WS_element_va, &victim_PT_ptr);
 
