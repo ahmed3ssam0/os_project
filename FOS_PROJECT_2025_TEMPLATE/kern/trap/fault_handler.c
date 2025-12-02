@@ -264,14 +264,16 @@ void table_fault_handler(struct Env * curenv, uint32 fault_va)
  *
  * 	IMPORTANT: This function SHOULD NOT change any of the given lists
  */
+
 int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct PageRef_List *pageReferences)
 {
+	
 	//TODO: [PROJECT'25.IM#1] FAULT HANDLER II - #2 get_optimal_num_faults
 	//Your code is here
 	//Comment the following line
 	// panic("get_optimal_num_faults() is not implemented yet...!!");
 
-	int Active_WS[maxWSSize];
+	uint32 *Active_WS = kmalloc(maxWSSize* sizeof(uint32));
 	int Active_WS_size = 0;		
 	
 	struct WorkingSetElement *ws_elem;
@@ -336,10 +338,9 @@ int get_optimal_num_faults(struct WS_List *initWorkingSet, int maxWSSize, struct
 			Active_WS[index] = ref->virtual_address;
 		}
 	}
+	kfree(Active_WS);
 	return faults;
 }
-
-// struct WS_List Active_WS_List;
 
 void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 {
@@ -507,11 +508,8 @@ void page_fault_handler(struct Env * faulted_env, uint32 fault_va)
 
 							replaced = 1;
 						}
-						
 					}
-					
 				}
-
 			}
 			else if (isPageReplacmentAlgorithmLRU(PG_REP_LRU_TIME_APPROX))
 			{
