@@ -176,7 +176,6 @@ void free_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
     for (uint32 i = virtual_address; i < virtual_address + size; i+=PAGE_SIZE){
 		env_page_ws_invalidate(e,i);
 		pf_remove_env_page(e , i);
-    	unmap_frame(e->env_page_directory , i );
     	pt_set_page_permissions(e->env_page_directory, i, 0, PERM_USER|PERM_WRITEABLE|PERM_UHPAGE);
     }
 }
