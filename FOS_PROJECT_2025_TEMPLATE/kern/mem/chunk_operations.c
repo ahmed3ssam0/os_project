@@ -175,8 +175,11 @@ void free_user_mem(struct Env* e, uint32 virtual_address, uint32 size)
 //	panic("free_user_mem() is not implemented yet...!!");
     for (uint32 i = virtual_address; i < virtual_address + size; i+=PAGE_SIZE){
 		env_page_ws_invalidate(e,i);
-		pf_remove_env_page(e , i);
-    	pt_set_page_permissions(e->env_page_directory, i, 0, PERM_USER|PERM_WRITEABLE|PERM_UHPAGE);
+		pf_remove_env_page(e , i);        
+		uint32 *pt = NULL;
+        get_page_table(e->env_page_directory, i, &pt);
+        if (pt != NULL)
+            pt[PTX(i)] = 0;
     }
 }
 
