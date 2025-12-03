@@ -525,6 +525,8 @@ void env_exit(void)
 	struct Env* cur_env = get_cpu_proc();
 	assert(cur_env != NULL);
 	sched_exit_env(cur_env->env_id);
+	cprintf("delete_user_kern_stack is worked !!!\n");
+	delete_user_kern_stack(cur_env);
 	//2024: Replaced by context switch in the sched() function which will be called in sched_exit_env()
 	//fos_scheduler();
 }
@@ -933,8 +935,13 @@ void delete_user_kern_stack(struct Env* e)
 #if USE_KHEAP
 	//TODO: [PROJECT'25.BONUS#4] EXIT #1 & #2 - delete_user_kern_stack
 	// Write your code here, remove the panic and write your code
-	panic("delete_user_kern_stack() is not implemented yet...!!");
-
+	// panic("delete_user_kern_stack() is not implemented yet...!!");
+	if (e->kstack != NULL)
+    {
+        // Free the entire allocated region (including guard page)
+        kfree(e->kstack);
+        e->kstack = NULL;
+    }
 	//Delete the allocated space for the user kernel stack of this process "e"
 	//remember to delete the bottom GUARD PAGE (i.e. not mapped)
 	//NEED TO FIND THE CORRECT PLACE TO CALL IT!

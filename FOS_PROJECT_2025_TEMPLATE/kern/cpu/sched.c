@@ -50,8 +50,7 @@ void sched_init()
 // [2] Main FOS Scheduler:
 //=========================
 
-void
-fos_scheduler(void)
+void fos_scheduler(void)
 {
 	//ensure that the scheduler is invoked while interrupt is disabled
 	if (read_eflags() & FL_IF)
@@ -127,6 +126,10 @@ fos_scheduler(void)
 					//					cprintf("scheduler: process %d is BLOCKED/EXITED\n", c->proc->env_id);
 					switchkvm();
 					struct Env* __e__ = c->proc;
+					if(__e__->env_status == ENV_EXIT) {
+						cprintf("delete_user_kern_stack is worked !!!\n");
+						delete_user_kern_stack(__e__);
+					}
 					set_cpu_proc(NULL);
 				}
 			}

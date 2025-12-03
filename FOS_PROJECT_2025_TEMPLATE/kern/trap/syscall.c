@@ -446,7 +446,6 @@ static void sys_exit_env()
 {
 	//2015
 	env_exit();
-
 	//2024: if returned here, then it's not the current environment. So, just return
 	//env_run_cmd_prmpt();
 	//context_switch(&(cur_env->context), mycpu()->scheduler);
