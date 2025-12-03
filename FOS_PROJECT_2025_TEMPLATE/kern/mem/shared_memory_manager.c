@@ -145,7 +145,7 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	//Your code is here
 	//Comment the following line
 	//panic("create_shared_object() is not implemented yet...!!");
-
+#if USE_KHEAP
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 	acquire_kspinlock(&AllShares.shareslock);
 
@@ -189,13 +189,15 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
     LIST_INSERT_TAIL(&AllShares.shares_list, share_page);
     release_kspinlock(&AllShares.shareslock);
    	return share_page->ID;
-
 	// This function should create the shared object at the given virtual address with the given size
 	// and return the ShareObjectID
 	// RETURN:
 	//	a) ID of the shared object (its VA after masking out its msb) if success
 	//	b) E_SHARED_MEM_EXISTS if the shared object already exists
 	//	c) E_NO_SHARE if failed to create a shared object
+#else
+   	panic("create_shared_object");
+#endif
 }
 
 
@@ -208,7 +210,7 @@ int get_shared_object(int32 ownerID, char* shareName, void* virtual_address)
 	//Your code is here
 	//Comment the following line
 	//panic("get_shared_object() is not implemented yet...!!");
-
+#if USE_KHEAP
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 
 	 acquire_kspinlock(&AllShares.shareslock);
@@ -245,6 +247,9 @@ int get_shared_object(int32 ownerID, char* shareName, void* virtual_address)
 	// RETURN:
 	//	a) ID of the shared object (its VA after masking out its msb) if success
 	//	b) E_SHARED_MEM_NOT_EXISTS if the shared object is not exists
+#else
+   	panic("get_shared_object");
+#endif
 
 }
 
