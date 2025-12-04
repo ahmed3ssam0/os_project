@@ -232,5 +232,50 @@ void *realloc_block(void* va, uint32 new_size)
 	//TODO: [PROJECT'25.BONUS#2] KERNEL REALLOC - realloc_block
 	//Your code is here
 	//Comment the following line
-	panic("realloc_block() Not implemented yet");
+	//panic("realloc_block() Not implemented yet");
+	if (va == NULL) {
+		if (new_size == 0) return NULL;
+		return alloc_block(new_size);
+	}
+
+	if (new_size == 0) {
+		free_block(va);
+		return NULL;
+	}
+
+	assert((uint32)va >= dynAllocStart && (uint32)va < dynAllocEnd);
+
+	uint32 old_sz = get_block_size(va);
+
+	if (old_sz == 0) {
+		return NULL;
+	}
+
+	uint32 nearest_pow2_num = new_size;
+	nearest_pow2_num--;
+	nearest_pow2_num |= nearest_pow2_num >> 1;
+	nearest_pow2_num |= nearest_pow2_num >> 2;
+	nearest_pow2_num |= nearest_pow2_num >> 4;
+	nearest_pow2_num |= nearest_pow2_num >> 8;
+	nearest_pow2_num |= nearest_pow2_num >> 16;
+	nearest_pow2_num++;
+
+	if (nearest_pow2_num < DYN_ALLOC_MIN_BLOCK_SIZE) nearest_pow2_num = DYN_ALLOC_MIN_BLOCK_SIZE;
+
+	if (nearest_pow2_num == old_sz) {
+		return va;
+	}
+
+	void *new_va = alloc_block(new_size);
+	if (new_va == NULL) {
+		return NULL;
+	}
+
+	uint32 copy = (old_sz < new_size) ? old_sz : new_size;
+	memcpy(new_va, va, copy);
+
+	free_block(va);
+
+	return new_va;
 }
+
