@@ -126,10 +126,6 @@ void fos_scheduler(void)
 					//					cprintf("scheduler: process %d is BLOCKED/EXITED\n", c->proc->env_id);
 					switchkvm();
 					struct Env* __e__ = c->proc;
-					if(__e__->env_status == ENV_EXIT) {
-						cprintf("delete_user_kern_stack is worked !!!\n");
-						delete_user_kern_stack(__e__);
-					}
 					set_cpu_proc(NULL);
 				}
 			}

@@ -750,6 +750,10 @@ int allocate_environment(struct Env** e)
 // Free the given environment "e", simply by adding it to the free environment list.
 void free_environment(struct Env* e)
 {
+	if(e->env_status == ENV_EXIT) {
+		cprintf("delete_user_kern_stack is worked !!!\n");
+		delete_user_kern_stack(e);
+	}
 	memset(e, 0, sizeof(*e));
 	e->env_status = ENV_FREE;
 	LIST_INSERT_HEAD(&env_free_list, e);
