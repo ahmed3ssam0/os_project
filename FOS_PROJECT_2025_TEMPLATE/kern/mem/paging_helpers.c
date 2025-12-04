@@ -57,8 +57,8 @@ inline int pt_get_page_permissions(uint32* directory, uint32 virtual_address )
 	uint32 *page_table = NULL;
 	int ret = get_page_table(directory, virtual_address, &page_table);
 
-	 if(ret != 0 || page_table == NULL)
-		   return 0;
+	if(ret != 0 || page_table == NULL)
+		return 0;
 
 	uint32 pt_entry = page_table[PTX(virtual_address)];
 	return pt_entry & 0xFFF; // lower 12 bits contain flags
@@ -76,6 +76,15 @@ inline void pt_clear_page_table_entry(uint32* directory, uint32 virtual_address)
 {
 	//TODO: PRACTICE: fill this function.
 	//Comment the following line
+
+	// uint32 *page_table = NULL;
+	// int ret = get_page_table(directory, virtual_address, &page_table);
+
+	// if(ret != 0 || page_table == NULL)
+	// 	return;
+
+	// page_table[PTX(virtual_address)] = 0;
+
 }
 
 /***********************************************************************************************/

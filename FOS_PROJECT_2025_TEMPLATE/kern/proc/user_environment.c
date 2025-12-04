@@ -491,21 +491,36 @@ void env_free(struct Env *e)
 	/********DON'T CHANGE THIS LINE***********/
 #if USE_KHEAP //
 	//unshare_pws_at_user_space(e);
+	
 #endif
 	/*****************************************/
 	//TODO: [PROJECT'25.BONUS#4] EXIT #1 & #2 - env_free
 	//Your code is here
 	//Comment the following line
-	panic("env_free() is not implemented yet...!!");
-
+	// panic("env_free() is not implemented yet...!!");
 	// [1] [NOT REQUIRED] [If BUFFERING is Enabled] Un-buffer any BUFFERED page belong to this environment from the free/modified lists
+
 	// [2] Free the pages in the PAGE working set from the main memory
 	// [3] free the PAGE working set itself from the main memory
+	struct WorkingSetElement *dele_elem;
+	LIST_FOREACH(dele_elem, &e->page_WS_list){
+		env_page_ws_invalidate(e, dele_elem->virtual_address);
+	}
+	
 	// [4] free the USER HEAP block allocator [if exists]
 	// [5] Free Shared variables [if any]
 	// [6] Free Semaphores [if any]
+
 	// [7] Free all TABLES from the main memory
 	// [8] free the page DIRECTORY from the main memory
+	for (int pdx = 0; pdx < 1024; pdx++) {
+		uint32 va = kheap_virtual_address(e->env_page_directory[pdx]);
+		del_page_table(e->env_page_directory, va);
+		pd_clear_page_dir_entry(e->env_page_directory, va);
+	}
+	kfree(e->env_page_directory);
+	e->env_page_directory = NULL;
+
 	// [9] remove this program from the page file
 	/*(ALREADY DONE for you)*/
 	pf_free_env(e); /*(ALREADY DONE for you)*/ // (removes all of the program pages from the page file)
@@ -525,8 +540,6 @@ void env_exit(void)
 	struct Env* cur_env = get_cpu_proc();
 	assert(cur_env != NULL);
 	sched_exit_env(cur_env->env_id);
-	cprintf("delete_user_kern_stack is worked !!!\n");
-	delete_user_kern_stack(cur_env);
 	//2024: Replaced by context switch in the sched() function which will be called in sched_exit_env()
 	//fos_scheduler();
 }
