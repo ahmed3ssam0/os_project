@@ -22,13 +22,20 @@ uint32 NumPages[NUM_OF_KHEAP_PAGES];
 void init_array();
 uint32 hash(uint32 va);
 
-LIST_HEAD(FreePages,freepages);
-struct freepages{
-    uint32 va;
-    uint32 numPages;
-    LIST_ENTRY(freepages) prev_next_info;
-};
-struct FreePages freepage;
+//LIST_HEAD(FreePages,freepages);
+//struct freepages{
+//    uint32 va;
+//    uint32 numPages;
+//    LIST_ENTRY(freepages) prev_next_info;
+//};
+//struct FreePages freepage;
+
+typedef struct {
+	uint32 va;
+	uint32 numPages;
+} FreePages;
+
+struct BST* freePagesBST;
 //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 //TODO: [PROJECT'25.GM#2] KERNEL HEAP - #0 Page Alloc Limits [GIVEN]
 uint32 kheapPageAllocStart ;
