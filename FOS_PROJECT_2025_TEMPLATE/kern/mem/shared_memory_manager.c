@@ -108,31 +108,31 @@ struct Share* alloc_share(int32 ownerID, char* shareName, uint32 size, uint8 isW
 	//Your code is here
 	//Comment the following line
 	//panic("alloc_share() is not implemented yet...!!");
-	struct Share *share_page_Kh = kmalloc(sizeof(struct Share));
+	struct Share *share_page_kh = kmalloc(sizeof(struct Share));
 
-	 if (share_page_Kh == NULL) {
+	 if (share_page_kh == NULL) {
 	        return NULL;
 	    }
-	 share_page_Kh->ownerID=ownerID;
-	 share_page_Kh->references=1;
-	 strcpy(share_page_Kh->name, shareName);
-	 share_page_Kh->isWritable=isWritable;
-	 share_page_Kh->size=size;
-	 share_page_Kh->ID = ((int32)share_page_Kh) & 0x7FFFFFFF;
+	 share_page_kh->ownerID=ownerID;
+	 share_page_kh->references=1;
+	 strcpy(share_page_kh->name, shareName);
+	 share_page_kh->isWritable=isWritable;
+	 share_page_kh->size=size;
+	 share_page_kh->ID = ((int32)share_page_kh) & 0x7FFFFFFF;
 	 uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
 	 uint32 numPages = allocSize / PAGE_SIZE;
 	 struct FrameInfo **framesStorage = kmalloc(numPages * sizeof(struct FrameInfo *));
 	 if (!framesStorage) {
-		    kfree(share_page_Kh);
+		    kfree(share_page_kh);
 	        return NULL;
 	 }
 
 	 for (uint32 i = 0; i < numPages; i++) {
 	     framesStorage[i] = NULL;
 	 }
-	 share_page_Kh->framesStorage = framesStorage;
+	 share_page_kh->framesStorage = framesStorage;
 
-	 return share_page_Kh;
+	 return share_page_kh;
 }
 
 
