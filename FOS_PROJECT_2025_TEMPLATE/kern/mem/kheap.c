@@ -1,5 +1,5 @@
 #include "kheap.h"
-
+#include "BeatyAndTheBST.c"
 #include <inc/memlayout.h>
 #include <inc/dynamic_allocator.h>
 #include <kern/conc/sleeplock.h>
@@ -18,9 +18,9 @@
 //Remember to initialize locks (if any)
 
 
-static bool Compare(const void* a, const void *b){
-	const FreePages* pa = (const FreePages*)a;
-	const FreePages* pb = (const FreePages*)b;
+int compare( void* a,  void *b){
+	 FreePages* pa = ( FreePages*)a;
+	 FreePages* pb = ( FreePages*)b;
 
 	if(pa->numPages == pb->numPages){
 		if(pa->va == 0 || pb->va == 0)
@@ -37,7 +37,7 @@ static bool Compare(const void* a, const void *b){
 }
 
 
-static void freepagebst(){
+void freepagebst(){
 	// this function do nothing till now
 }
 
@@ -59,7 +59,7 @@ void kheap_init()
 	//==================================================================================
 	init_array();
 //	LIST_INIT(&freepage);
-	freePagesBST = createBST(Compare, freepagebst);
+	freePagesBST = createBST(compare, freepagebst);
 
 }
 
@@ -118,14 +118,14 @@ void* kmalloc(unsigned int size)
 	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
 	uint32 numPages = allocSize / PAGE_SIZE;
 
-	FreePages* best_fit = 0, worst_fit = 0;
+	FreePages* best_fit,* worst_fit;
 
 //	struct freepages *vp;
 //	struct freepages *best = NULL;
 //	struct freepages *worst = NULL;
 //
 //
-	FreePages *vp;
+	FreePages *vp = alloc_block(sizeof(FreePages));
 	vp->numPages = numPages;
 	vp->va = 0;
 	best_fit = searchExact(freePagesBST, vp);
@@ -160,7 +160,7 @@ void* kmalloc(unsigned int size)
 //		}
 //	}
 
-	uint32 found_va = best_fit->va ? best_fit->va : (worst_fit.va ? worst_fit.va : kheapPageAllocBreak);
+	uint32 found_va = best_fit? best_fit->va : (worst_fit ? worst_fit->va : kheapPageAllocBreak);
 	if (worst_fit && found_va == worst_fit->va) {
 		worst_fit->va += numPages * PAGE_SIZE;
 		worst_fit->numPages -= numPages;
@@ -234,7 +234,7 @@ void kfree(void* virtual_address)
 		else {
 
 		    uint32 end_va   = va + numPages * PAGE_SIZE;
-		    FreePages *vp;
+		    FreePages *vp = alloc_block(sizeof(FreePages));
 		    vp->va = va;
 		    vp->numPages = numPages;
 		    FreePages *prev = firstBefore(freePagesBST, vp);
@@ -264,7 +264,7 @@ void kfree(void* virtual_address)
 		        next->numPages += numPages;
 		    }
 		    else {
-		        FreePages *new_freepage = alloc_block(sizeof(struct freepages));
+		        FreePages *new_freepage = alloc_block(sizeof(FreePages));
 		        new_freepage->va = va;
 		        new_freepage->numPages = numPages;
 //		        LIST_INSERT_TAIL(&freepage, new_freepage);

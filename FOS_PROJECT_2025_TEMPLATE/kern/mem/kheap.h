@@ -7,7 +7,7 @@
 
 #include <inc/types.h>
 #include <inc/memlayout.h>
-
+#include "BeatyAndTheBST.h"
 /*2017*/
 //Values for user heap placement strategy
 #define KHP_PLACE_CONTALLOC 0x0
@@ -35,7 +35,7 @@ typedef struct {
 	uint32 numPages;
 } FreePages;
 
-struct BST* freePagesBST;
+BST* freePagesBST;
 //$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 //TODO: [PROJECT'25.GM#2] KERNEL HEAP - #0 Page Alloc Limits [GIVEN]
 uint32 kheapPageAllocStart ;

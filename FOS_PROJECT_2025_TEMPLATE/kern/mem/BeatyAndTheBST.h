@@ -8,12 +8,12 @@
 #ifndef KERN_MEM_BEATYANDTHEBST_H_
 #define KERN_MEM_BEATYANDTHEBST_H_
 
-#include<stdbool.h>
-#include<stdlib.h>
+//#include <stdbool.h>
+//#include <stdlib.h>
 
 // Comparison function type: returns negative if a < b, 0 if equal, positive if a > b
-typedef int (*Compare)(const void*, const void*);
-typedef void (*FreeData)(void*)
+typedef int (*Compare)( void*,  void*);
+typedef void (*FreeData)(void*);
 typedef struct Node{
 	void *data;
 	struct Node* left;
@@ -30,13 +30,13 @@ typedef struct {
 BST* createBST(Compare compare, FreeData freeData);
 void destroyBST(BST* tree);
 void insert(BST* tree, void* data);
-bool remove(BST* tree, const void* data);
-void* searchExact(const BST* tree, const void* data);
-void* searchMax(const BST* tree, const void* data);
-//int size(const BST* tree);
-bool isEmpty(const BST* tree);
-void* firstAfter(const BST* tree, const void* data);
-void* firstBefore(const BST* tree, const void* data);
+bool remove(BST* tree,  void* data);
+void* searchExact( BST* tree,  void* data);
+void* searchMax( BST* tree,  void* data);
+//int size( BST* tree);
+bool isEmpty( BST* tree);
+void* firstAfter( BST* tree,  void* data);
+void* firstBefore( BST* tree,  void* data);
 
 
 #endif /* KERN_MEM_BEATYANDTHEBST_H_ */
