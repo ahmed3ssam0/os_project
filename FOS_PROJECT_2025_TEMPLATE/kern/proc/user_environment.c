@@ -492,7 +492,6 @@ void env_free(struct Env *e)
 #if USE_KHEAP //
 	//unshare_pws_at_user_space(e);
 	
-#endif
 	/*****************************************/
 	//TODO: [PROJECT'25.BONUS#4] EXIT #1 & #2 - env_free
 	//Your code is here
@@ -506,6 +505,8 @@ void env_free(struct Env *e)
 	LIST_FOREACH(dele_elem, &e->page_WS_list){
 		env_page_ws_invalidate(e, dele_elem->virtual_address);
 	}
+	LIST_INIT(&(e->page_WS_list));
+	e->page_last_WS_element = NULL;
 	
 	// [4] free the USER HEAP block allocator [if exists]
 	// [5] Free Shared variables [if any]
@@ -527,8 +528,11 @@ void env_free(struct Env *e)
 	/*========================*/
 	// [10] free the environment (return it back to the free environment list)
 	/*(ALREADY DONE for you)*/
+
+	// ======================********** Remove user Kerenel Stack inside it *********====================
 	free_environment(e); /*(ALREADY DONE for you)*/ // (frees the environment (returns it back to the free environment list))
 	/*========================*/
+#endif
 }
 
 //============================
@@ -1278,5 +1282,4 @@ void cleanup_buffers(struct Env* e)
 	//	struct freeFramesCounters ffc2 = calculate_available_frames();
 	//	cprintf("[%s] aft, mod = %d, fb = %d, fnb = %d\n",curenv->prog_name, ffc2.modified, ffc2.freeBuffered, ffc2.freeNotBuffered);
 }
-
 
