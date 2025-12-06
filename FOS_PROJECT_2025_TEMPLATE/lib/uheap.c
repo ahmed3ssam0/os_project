@@ -198,27 +198,27 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable) {
 	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
 	uint32 numPages = allocSize / PAGE_SIZE;
 
-	uint32 found_va = custom_fit(numPages);
+	uint32 found_va_share = custom_fit(numPages);
 
-	if (found_va > USER_HEAP_MAX - allocSize) {
+	if (found_va_share > USER_HEAP_MAX - allocSize) {
 		//release_uspinlock(&uheap_lock);
 		return NULL;
 	}
 
-	if (found_va > uheapPageAllocBreak - allocSize)
-		uheapPageAllocBreak = found_va + allocSize;
+	if (found_va_share > uheapPageAllocBreak - allocSize)
+		uheapPageAllocBreak = found_va_share + allocSize;
 
 	for (uint32 i = 0; i < numPages; i++) {
-		UserNumPages[hash(found_va + i * PAGE_SIZE)].allocated = 1;
+		UserNumPages[hash(found_va_share + i * PAGE_SIZE)].allocated = 1;
 	}
-	UserNumPages[hash(found_va)].numpages = numPages;
+	UserNumPages[hash(found_va_share)].numpages = numPages;
 
-	int object_kh = sys_create_shared_object(sharedVarName, allocSize, isWritable,(void *) found_va);
+	int object_kh = sys_create_shared_object(sharedVarName, allocSize, isWritable, (void *) found_va_share);
 	//release_uspinlock(&uheap_lock);
 	if (object_kh < 0)
 		return NULL;
 
-	return (void *) found_va;
+	return (void *) found_va_share;
 	//TODO: [PROJECT'25.IM#3] SHARED MEMORY - #2 smalloc
 	//Your code is here
 	//Comment the following line
@@ -242,26 +242,26 @@ void* sget(int32 ownerEnvID, char *sharedVarName) {
 	uint32 allocSize = ROUNDUP(size, PAGE_SIZE);
 	uint32 numPages = allocSize / PAGE_SIZE;
 
-	uint32 found_va = custom_fit(numPages);
+	uint32 found_va_share = custom_fit(numPages);
 
-	if (found_va > USER_HEAP_MAX - allocSize) {
+	if (found_va_share > USER_HEAP_MAX - allocSize) {
 		//release_uspinlock(&uheap_lock);
 		return NULL;
 	}
 
-	if (found_va > uheapPageAllocBreak - allocSize)
-		uheapPageAllocBreak = found_va + allocSize;
+	if (found_va_share > uheapPageAllocBreak - allocSize)
+		uheapPageAllocBreak = found_va_share + allocSize;
 
 	for (uint32 i = 0; i < numPages; i++) {
-		UserNumPages[hash(found_va + i * PAGE_SIZE)].allocated = 1;
+		UserNumPages[hash(found_va_share + i * PAGE_SIZE)].allocated = 1;
 	}
-	UserNumPages[hash(found_va)].numpages = numPages;
+	UserNumPages[hash(found_va_share)].numpages = numPages;
 
-	int share_object_kh = sys_get_shared_object(ownerEnvID, sharedVarName,(void *) found_va);
+	int share_object_kh = sys_get_shared_object(ownerEnvID, sharedVarName,(void *) found_va_share);
 	//release_uspinlock(&uheap_lock);
 	if (share_object_kh < 0)
 		return NULL;
-	return (void *) found_va;
+	return (void *) found_va_share;
 	//TODO: [PROJECT'25.IM#3] SHARED MEMORY - #4 sget
 	//Your code is here
 	//Comment the following line
