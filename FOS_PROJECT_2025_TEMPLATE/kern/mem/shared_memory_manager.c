@@ -149,15 +149,15 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 	acquire_kspinlock(&AllShares.shareslock);
 
-	struct Share* find_object= find_share(ownerID,shareName);
-	if(find_object){
+	struct Share* find_object_kh= find_share(ownerID,shareName);
+	if(find_object_kh){
         release_kspinlock(&AllShares.shareslock);
         return E_SHARED_MEM_EXISTS;
 	}
 
 
-	struct Share *share_page =alloc_share(ownerID, shareName, size, isWritable);
-	if (share_page == NULL){
+	struct Share *share_page_kh =alloc_share(ownerID, shareName, size, isWritable);
+	if (share_page_kh == NULL){
 	    release_kspinlock(&AllShares.shareslock);
 	    return E_NO_SHARE;
 	}
@@ -167,26 +167,26 @@ int create_shared_object(int32 ownerID, char* shareName, uint32 size, uint8 isWr
    	uint32 numPages = allocSize / PAGE_SIZE;
 
    	for (uint32 i = 0; i < numPages; i++){
-   	    struct FrameInfo *frame_storage = NULL;
-   	    int r = allocate_frame(&frame_storage);
+   	    struct FrameInfo *frame_storage_share_kh = NULL;
+   	    int r = allocate_frame(&frame_storage_share_kh);
    	 if (r != 0){
    		 for (uint32 j = 0; j < i; j++){
-   		 struct FrameInfo *removeframe = share_page->framesStorage[j];
+   		 struct FrameInfo *removeframe_storage_share_kh = share_page_kh->framesStorage[j];
    		  unmap_frame(myenv->env_page_directory, (uint32)virtual_address + j * PAGE_SIZE);
-   		  free_frame(removeframe);
+   		  free_frame(removeframe_storage_share_kh);
    		  }
-   		  kfree(share_page->framesStorage);
-   		  kfree(share_page);
+   		  kfree(share_page_kh->framesStorage);
+   		  kfree(share_page_kh);
    		  release_kspinlock(&AllShares.shareslock);
    	      return E_NO_SHARE;
    	 }
-   	map_frame(myenv->env_page_directory, frame_storage,(uint32)virtual_address + i * PAGE_SIZE, PERM_USER|PERM_WRITEABLE);
-   	share_page->framesStorage[i] = frame_storage;
+   	map_frame(myenv->env_page_directory, frame_storage_share_kh,(uint32)virtual_address + i * PAGE_SIZE, PERM_USER|PERM_WRITEABLE);
+   	share_page_kh->framesStorage[i] = frame_storage_share_kh;
    	}
 
-    LIST_INSERT_TAIL(&AllShares.shares_list, share_page);
+    LIST_INSERT_TAIL(&AllShares.shares_list, share_page_kh);
     release_kspinlock(&AllShares.shareslock);
-   	return share_page->ID;
+   	return share_page_kh->ID;
 	// This function should create the shared object at the given virtual address with the given size
 	// and return the ShareObjectID
 	// RETURN:
@@ -212,29 +212,29 @@ int get_shared_object(int32 ownerID, char* shareName, void* virtual_address)
 	struct Env* myenv = get_cpu_proc(); //The calling environment
 
 	 acquire_kspinlock(&AllShares.shareslock);
-     struct Share* find_object= find_share(ownerID,shareName);
-     if(find_object==NULL){
+     struct Share* find_object_kh= find_share(ownerID,shareName);
+     if(find_object_kh==NULL){
     	 release_kspinlock(&AllShares.shareslock);
     	return E_SHARED_MEM_NOT_EXISTS;
 
      }
 
- 	 uint32 allocSize = ROUNDUP(find_object->size, PAGE_SIZE);
+ 	 uint32 allocSize = ROUNDUP(find_object_kh->size, PAGE_SIZE);
      uint32 numPages = allocSize / PAGE_SIZE;
-     uint32 perms ;
+     uint32 perm_object_kh ;
 
 
-    if(find_object->isWritable==0)
-	  perms=PERM_USER;
+    if(find_object_kh->isWritable==0)
+    	perm_object_kh=PERM_USER;
     else
-	   perms= PERM_USER|PERM_WRITEABLE;
+    	perm_object_kh= PERM_USER|PERM_WRITEABLE;
     for (uint32 i = 0; i < numPages; i++){
-       map_frame(myenv->env_page_directory, find_object->framesStorage[i],(uint32)virtual_address + i * PAGE_SIZE , perms);
+       map_frame(myenv->env_page_directory, find_object_kh->framesStorage[i],(uint32)virtual_address + i * PAGE_SIZE , perm_object_kh);
      }
      release_kspinlock(&AllShares.shareslock);
 
-     find_object->references++;
-     return find_object->ID;
+     find_object_kh->references++;
+     return find_object_kh->ID;
 
 	// 	This function should share the required object in the heap of the current environment
 	//	starting from the given virtual_address with the specified permissions of the object: read_only/writable
