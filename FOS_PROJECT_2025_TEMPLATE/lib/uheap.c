@@ -213,10 +213,9 @@ void* smalloc(char *sharedVarName, uint32 size, uint8 isWritable) {
 	}
 	UserNumPages[hash(found_va)].numpages = numPages;
 
-	int id = sys_create_shared_object(sharedVarName, allocSize, isWritable,
-			(void *) found_va);
+	int object_kh = sys_create_shared_object(sharedVarName, allocSize, isWritable,(void *) found_va);
 	//release_uspinlock(&uheap_lock);
-	if (id < 0)
+	if (object_kh < 0)
 		return NULL;
 
 	return (void *) found_va;
@@ -258,10 +257,9 @@ void* sget(int32 ownerEnvID, char *sharedVarName) {
 	}
 	UserNumPages[hash(found_va)].numpages = numPages;
 
-	int id = sys_get_shared_object(ownerEnvID, sharedVarName,
-			(void *) found_va);
+	int share_object_kh = sys_get_shared_object(ownerEnvID, sharedVarName,(void *) found_va);
 	//release_uspinlock(&uheap_lock);
-	if (id < 0)
+	if (share_object_kh < 0)
 		return NULL;
 	return (void *) found_va;
 	//TODO: [PROJECT'25.IM#3] SHARED MEMORY - #4 sget
