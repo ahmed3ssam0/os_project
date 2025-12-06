@@ -704,6 +704,8 @@ struct Env * CreateEnv(int number_of_arguments, char **arguments)
 		}
 	}
 #endif
+	if(!USE_KHEAP)
+		panic("MUST ENABLE KHEAP");
 	assert(percent_WS_pages_to_remove >= 0 && percent_WS_pages_to_remove <= 100);
 	env = env_create(arguments[1], pageWSSize, LRUSecondListSize, percent_WS_pages_to_remove);
 	if (BSDSchedNiceVal != -100)
