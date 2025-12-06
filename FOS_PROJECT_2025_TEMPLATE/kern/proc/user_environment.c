@@ -492,7 +492,6 @@ void env_free(struct Env *e)
 #if USE_KHEAP //
 	//unshare_pws_at_user_space(e);
 	
-#endif
 	/*****************************************/
 	//TODO: [PROJECT'25.BONUS#4] EXIT #1 & #2 - env_free
 	//Your code is here
@@ -529,6 +528,7 @@ void env_free(struct Env *e)
 	/*(ALREADY DONE for you)*/
 	free_environment(e); /*(ALREADY DONE for you)*/ // (frees the environment (returns it back to the free environment list))
 	/*========================*/
+#endif
 }
 
 //============================
